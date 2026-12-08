@@ -1,7 +1,7 @@
 # Mailbox administration (design)
 
 > [!NOTE]
-> Built for 0.7 (on `main`, not yet released): changing and resetting passwords, recovery,
+> Released in 0.7.0: changing and resetting passwords, recovery,
 > admin reset links and the breach check; see [Passwords](../docs/self-hosting/passwords.md)
 > and [Getting back in](../docs/how-it-works/recovery.md). Closing and reopening
 > mailboxes, and everything under "Later", is still a proposal. This folder isn't part of

@@ -57,6 +57,9 @@ works with the mail server you already run.
 - **An admin page** for whoever runs it: who can sign in, limits, password changes,
   changed without a restart and with a record of who changed what. The same from the
   command line, or all of it from environment variables.
+- **Getting back in** — **Forgot password?** with a recovery address or backup codes each
+  person sets up, or a one-time reset link from an admin, who never sees the new
+  password; new passwords are checked against known data breaches.
 - **A command menu** — ⌘K or Ctrl+K, then type: any action, folder, label or setting.
   Single-key shortcuts (`c` `/` `j` `k` `e` `#` `r` `a` `f` `z` `g i` …) are
   there too, off until you turn them on.
@@ -82,7 +85,7 @@ docker run -d --name viauna \
   -e PUBLIC_URL=http://localhost:3000 \
   -e IMAP_HOST=imap.example.com \
   -e SMTP_HOST=smtp.example.com \
-  ghcr.io/bryanthomaschen/viauna:0.6
+  ghcr.io/bryanthomaschen/viauna:0.7
 ```
 
 Then open <http://localhost:3000> and sign in with your mailbox address and password.
@@ -101,7 +104,7 @@ Everything is on **[the docs site](https://bryanthomaschen.github.io/viauna/)**,
 - **[Quick start](docs/quick-start.md)**
 - **Using Viauna**: [the basics](docs/using/basics.md) · [search](docs/using/search.md) ·
   [contacts](docs/using/contacts.md) · [calendar](docs/using/calendar.md) · [filters and vacation](docs/using/filters.md) ·
-  [keyboard shortcuts](docs/using/shortcuts.md)
+  [keyboard shortcuts](docs/using/shortcuts.md) · [getting back in](docs/using/recovery.md)
 - **Administration**: [the admin page](docs/administration/admin-page.md) ·
   [the command line](docs/administration/command-line.md)
 - **Self-hosting**: [getting started](docs/self-hosting/getting-started.md) ·
@@ -117,7 +120,8 @@ Everything is on **[the docs site](https://bryanthomaschen.github.io/viauna/)**,
 - **How it works**: [overview](docs/how-it-works/index.md) ·
   [mail sync](docs/how-it-works/sync.md) ·
   [live updates and settings](docs/how-it-works/live-updates.md) ·
-  [sessions](docs/how-it-works/sessions.md) · [your data](docs/how-it-works/data.md) ·
+  [sessions](docs/how-it-works/sessions.md) · [recovery](docs/how-it-works/recovery.md) ·
+  [your data](docs/how-it-works/data.md) ·
   [filters](docs/how-it-works/filters.md) · [contacts](docs/how-it-works/contacts.md) · [calendar](docs/how-it-works/calendar.md) ·
   [limits](docs/how-it-works/limits.md)
 - **The project**: [architecture](docs/architecture.md) · [development](docs/development.md) ·

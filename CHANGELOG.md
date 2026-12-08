@@ -9,6 +9,13 @@ its notes before moving to it. A patch release (0.2.0 to 0.2.1) only fixes thing
 
 ## Unreleased
 
+## 0.7.0 - 2026-12-08
+
+A way back in for anyone who forgets their password: a recovery address or backup codes
+they set up beforehand, or a one-time link from an admin. Either way they choose the new
+password, and it's checked against known data breaches. One setting, `MAILBOX_ADMIN`, now
+says how Viauna changes and resets passwords on your mail server.
+
 ### Getting back in
 
 - **Forgot password?** on the sign-in page. In Settings > Accounts, under Recovery,
@@ -33,7 +40,7 @@ its notes before moving to it. A patch release (0.2.0 to 0.2.1) only fixes thing
 ### Passwords
 
 - **`PASSWORD_CHANGE` is now `MAILBOX_ADMIN`**, and each `PASSWORD_CHANGE_*` variable is
-  `MAILBOX_ADMIN_*` with the same ending, since it will reset forgotten passwords too. The
+  `MAILBOX_ADMIN_*` with the same ending, since it now resets forgotten passwords too. The
   old names keep working until 1.0, with a warning at startup and on the admin page.
 - **Every request to a password command or webhook has an `action`**: `changePassword`,
   `setPassword` (a reset, with no current password) or `capabilities`, which Viauna asks
