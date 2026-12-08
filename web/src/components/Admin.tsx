@@ -43,6 +43,8 @@ export function AdminPage({ account, accounts, appName }: { account: number; acc
         <main className="admin-main">
           {query.isPending ? (
             <div className="empty"><div className="spinner lg" /></div>
+          ) : err?.status === 403 && err.needsTwoStep ? (
+            <NeedsTwoStep account={account} message={err.message} />
           ) : err?.status === 403 ? (
             <NotAdmin account={account} email={accounts[account]?.email ?? "you@example.com"} />
           ) : query.error ? (
@@ -75,6 +77,18 @@ function NotAdmin({ account, email }: { account: number; email: string }) {
         An admin can add <b>{email}</b> here, or someone with access to the server can run <code>viauna admin add {email}</code>.
       </p>
       <button type="button" className="btn btn-outline" onClick={() => navigate(`/u/${account}/inbox`)}>Back to mail</button>
+    </div>
+  );
+}
+
+/** TWO_STEP=admins (or everyone), and this admin hasn't set it up yet. */
+function NeedsTwoStep({ account, message }: { account: number; message: string }) {
+  return (
+    <div className="empty">
+      <ShieldCheck size={48} />
+      <h3>Set up two-step sign-in first</h3>
+      <p style={{ maxWidth: 520 }}>{message}</p>
+      <button type="button" className="btn btn-primary" onClick={() => navigate(`/u/${account}/settings?tab=accounts`)}>Open Settings</button>
     </div>
   );
 }
@@ -270,6 +284,81 @@ function CloseMailbox({ account, data }: { account: number; data: AdminData }) {
   );
 }
 
+/**
+ * Two-step sign-in, for someone who lost their phone and their backup codes
+ * (server/twostep.ts): turned off, they sign in with the password alone, or set it up
+ * again where it's required. They're emailed, and it's recorded.
+ */
+function TwoStepOff({ account }: { account: number }) {
+  const client = useQueryClient();
+  const [address, setAddress] = useState("");
+  const [found, setFound] = useState<{ email: string; on: boolean; since: number | null } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const lookUp = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      setFound(await api.adminTwoStep(account, address));
+    } catch (err) {
+      setFound(null);
+      toast((err as Error).message, { error: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const turnOff = (email: string) =>
+    ui.set((s) => ({
+      ...s,
+      confirm: {
+        title: `Turn off two-step sign-in for ${email}?`,
+        body: "They'll sign in with their password alone, or set up an authenticator app again where this server requires it. They and their recovery address are emailed. Do this only once you're sure it's them asking.",
+        action: "Turn off",
+        run: async () => {
+          const r = await api.adminTwoStepOff(account, email);
+          setFound(r);
+          client.setQueryData<AdminData>(["admin", account], (d) => d && { ...d, changes: r.changes });
+          toast(`Two-step sign-in is off for ${email}.`);
+        },
+      },
+    }));
+  return (
+    <div className="setting">
+      <div className="name">
+        Two-step sign-in
+        <small>For someone who lost their phone and their backup codes: turn it off, and they sign in with their password.</small>
+      </div>
+      <div className="options reset-link">
+        <form className="identity-act" onSubmit={(e) => void lookUp(e)}>
+          <input
+            className="text-input"
+            type="email"
+            aria-label="Mailbox for two-step sign-in"
+            placeholder="ann@example.com"
+            value={address}
+            onChange={(e) => {
+              setAddress(e.target.value);
+              setFound(null);
+            }}
+          />
+          <button type="submit" className="btn btn-outline" disabled={busy || !address.trim()}>Look up</button>
+        </form>
+        {found && (
+          <div className="reset-link-made" role="status">
+            {found.on ? (
+              <div className="identity-act">
+                <span><b>{found.email}</b> has two-step sign-in on, since {longDate(found.since!)}.</span>
+                <button type="button" className="btn btn-outline" onClick={() => turnOff(found.email)}>Turn off</button>
+              </div>
+            ) : (
+              <div><b>{found.email}</b> doesn't have two-step sign-in on.</div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function AdminSettings({ account, data }: { account: number; data: AdminData }) {
   const save = useSave(account);
   const sections = [...new Set(data.settings.map((s) => s.section))];
@@ -287,6 +376,7 @@ function AdminSettings({ account, data }: { account: number; data: AdminData }) 
         <h2>Mailboxes</h2>
         <ResetLink account={account} data={data} />
         <CloseMailbox account={account} data={data} />
+        <TwoStepOff account={account} />
       </section>
       <section>
         <h2>This server</h2>

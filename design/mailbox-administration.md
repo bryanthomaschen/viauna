@@ -5,8 +5,9 @@
 > the breach check; see [Passwords](../docs/self-hosting/passwords.md) and
 > [Getting back in](../docs/how-it-works/recovery.md). Built for 0.8 (on `main`): closing
 > and reopening mailboxes, with `status`; see
-> [Closing mailboxes](../docs/self-hosting/passwords.md#closing-mailboxes). Everything
-> under "Later" is still a proposal. This folder isn't part of the docs site.
+> [Closing mailboxes](../docs/self-hosting/passwords.md#closing-mailboxes); and two-step
+> sign-in, see [its page](../docs/how-it-works/two-step.md). Everything under "Later" is
+> still a proposal. This folder isn't part of the docs site.
 
 Viauna can't act on a mailbox itself, only on what's in it. Resetting a forgotten
 password, or closing a mailbox someone has stopped using, happens on the mail server, in
@@ -168,6 +169,17 @@ Making a link is recorded in **Recent changes** (who, when, which mailbox).
 ## A second factor for signing in to Viauna
 
 An authenticator app and the same backup codes, asked for after the password at sign-in.
+Built for 0.8 ([how it works](../docs/how-it-works/two-step.md)). Decided (2026-12-08):
+
+- **Backup codes are a spare key**: the same codes work in either step, Forgot password?
+  and the code at sign-in, so the sheet alone gets in. Chosen over requiring two different
+  proofs, for simplicity; the docs say to keep the sheet as safe as the phone.
+- **Admins**: `TWO_STEP` = `off`, `optional` (default), `admins` (required for admins) or
+  `everyone`; where it's required and not set up, the sign-in sets it up first. An admin
+  can turn it off for someone (admin page, or `viauna two-step off`, so a lone admin who
+  lost their phone isn't locked out), recorded and emailed.
+- **Authenticator apps (TOTP) only** to start; security keys and passkeys later.
+- Only for mailboxes on the server's own mail server, like recovery.
 
 Mail apps (IMAP, SMTP) can't ask for a code, so this protects signing in to Viauna, not
 the mailbox. To protect the mailbox, its server must refuse the real password from mail
@@ -228,7 +240,7 @@ into this repository as an optional image once the actions settle.
 1. 0.7: `MAILBOX_ADMIN` with `capabilities`, `changePassword` and `setPassword`;
    recovery; admin reset links; the breach check.
 2. Closing and reopening mailboxes, from the admin page (built for 0.8).
-3. A second factor for signing in to Viauna, with an authenticator app.
+3. A second factor for signing in to Viauna, with an authenticator app (built for 0.8).
 4. App passwords.
 
 ## Closing, as built (0.8)

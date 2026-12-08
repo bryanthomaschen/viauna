@@ -19,7 +19,11 @@ import type { AccountInfo } from "./imap/runtime.ts";
 import { log } from "./log.ts";
 import { MIN_PASSWORD, newPasswordProblem } from "./breach.ts";
 import { passwordChangeFor, runPasswordChange } from "./password.ts";
+import { TwoStepError, type Waiting, type WaitingAccount, afterSecondStep, holdSignIn, proveSecondStep, secondStepFor } from "./twostep.ts";
 import { type StateSchema, state, stateStore, toNumber } from "./state/db.ts";
+import { giveBack, take } from "./attempts.ts";
+
+export { giveBack, take };
 
 export const COOKIE_NAME = "viauna_session";
 const DAY = 86_400_000;
@@ -115,37 +119,6 @@ export async function keepServerPassword(ctx: AuthContext, sa: SessionAccount, i
 
 // ------------------------------------------------------------------ rate limiting
 
-const attempts = new Map<string, { count: number; reset: number }>();
-const WINDOW = 15 * 60_000;
-
-/**
- * Counts an attempt *before* the login is tried, so a burst of parallel requests
- * can't all slip under the limit while the first is still waiting on the server.
- * Returns false when the key is over its limit.
- */
-export function take(key: string, max: number): boolean {
-  const now = Date.now();
-  const entry = attempts.get(key);
-  if (!entry || entry.reset < now) {
-    attempts.set(key, { count: 1, reset: now + WINDOW });
-    return true;
-  }
-  if (entry.count >= max) return false;
-  entry.count++;
-  return true;
-}
-
-/** A successful login doesn't count against the account or the address. */
-export function giveBack(key: string) {
-  const entry = attempts.get(key);
-  if (entry && entry.count > 0) entry.count--;
-}
-
-setInterval(() => {
-  const now = Date.now();
-  for (const [k, v] of attempts) if (v.reset < now) attempts.delete(k);
-}, 60_000).unref();
-
 // ------------------------------------------------------------------ sign-in
 
 export interface ServerInput {
@@ -164,7 +137,9 @@ export interface SignInInput {
 }
 
 export type SignInResult =
-  | { ok: true; cookie?: string; index: number }
+  | { ok: true; cookie?: string; index: number; codes?: string[] }
+  /** The password was right; the second step (twostep.ts) comes next, with this token. */
+  | { ok: true; twoStep: Waiting }
   | { ok: false; status: number; error: string };
 
 /** A user-supplied server must be a public host, or it is a way to probe our network. */
@@ -238,11 +213,37 @@ export async function signIn(
   giveBack(loginKey);
   giveBack(`ip:${meta.ip}`);
 
+  const who: WaitingAccount = { login, email, imap: endpointKey(endpoints.imap), smtp: endpointKey(endpoints.smtp) };
+  const second = await secondStepFor({ login, imap: endpoints.imap });
+  if (second) return { ok: true, twoStep: await holdSignIn(who, creds, second) };
+  const done = await startSession(who, creds, existing, meta);
+  return { ok: true, cookie: done.cookie, index: done.index };
+}
+
+/**
+ * The second step of a sign-in that needed one: a code from the authenticator app, a
+ * backup code, or, where it's required and wasn't set up, the first code from a new app.
+ * Then the session, as signIn() makes it without one.
+ */
+export async function finishSignIn(input: { token?: unknown; code?: unknown }, existing: AuthContext | null, meta: { ip: string; userAgent: string }): Promise<SignInResult> {
+  let proven;
+  try {
+    proven = await proveSecondStep(input, meta);
+  } catch (err) {
+    if (err instanceof TwoStepError) return { ok: false, status: err.status, error: err.message };
+    throw err;
+  }
+  const done = await startSession(proven.account, proven.creds, existing, meta);
+  const { codes } = await afterSecondStep(proven, accountInfo(done.account));
+  return { ok: true, cookie: done.cookie, index: done.index, codes };
+}
+
+/** Makes or refreshes the account, and signs it in to the browser's session (a new one if it has none). */
+async function startSession(who: WaitingAccount, creds: Credentials, existing: AuthContext | null, meta: { ip: string; userAgent: string }) {
   const now = Date.now();
-  const imapKey = endpointKey(endpoints.imap);
   const { account, cookie, index } = await state().transaction().execute(async (trx) => {
     const account = await upsertAccount(trx, {
-      login, email, imap: imapKey, imap_hash: sha256(imapKey), smtp: endpointKey(endpoints.smtp), settings: "{}", created_at: now,
+      login: who.login, email: who.email, imap: who.imap, imap_hash: sha256(who.imap), smtp: who.smtp, settings: "{}", created_at: now,
     });
 
     let cookie: string | undefined;
@@ -294,7 +295,7 @@ export async function signIn(
   });
   ensureIndexAccount(account);
   markProven(account.id, creds);
-  return { ok: true, cookie, index };
+  return { account, cookie, index };
 }
 
 /** Creates the account, or refreshes its address and SMTP server if it exists. */

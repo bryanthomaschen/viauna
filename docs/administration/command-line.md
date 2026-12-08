@@ -17,6 +17,7 @@ docker exec viauna viauna admin list
 docker exec viauna viauna admin add you@example.com
 docker exec viauna viauna admin remove you@example.com
 docker exec viauna viauna changes                     # recent changes, newest first
+docker exec viauna viauna two-step off ann@example.com # for someone who lost their phone and codes
 docker exec viauna viauna version
 ```
 
@@ -24,6 +25,12 @@ Settings are named by their environment variable. Lists are comma-separated, and
 an empty list. A change made here is recorded as made by "command line". The command
 tells the running server through a socket in the data directory (`viauna.sock`), so the
 change applies at once; if it can't, the server still picks it up within a minute.
+
+`two-step off` turns off a mailbox's [two-step sign-in](../using/two-step.md), as an admin
+can from the admin page: for someone who lost both their authenticator app and their
+backup codes, or for the only admin when it's them. The mailbox and its recovery address
+are emailed (if Viauna has [its own sender](../self-hosting/configuration.md#viauna-s-own-sender)),
+and it's recorded as changed by "command line".
 
 Without Docker, run `node dist/server/cli.js` from the Viauna directory, with the same
 environment as the server.

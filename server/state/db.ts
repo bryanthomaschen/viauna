@@ -252,6 +252,28 @@ export interface PasswordResetTable {
   used_at: number | null;
 }
 
+/** A mailbox's two-step sign-in: its authenticator secret, sealed with the server's secret. */
+export interface TwoStepTable {
+  account_id: number;
+  secret: string | null;
+  on_since: number | null;
+  last_step: number | null;
+  pending_secret: string | null;
+  pending_at: number | null;
+}
+
+/** A sign-in waiting for its second step. */
+export interface PendingSignInTable {
+  id: string;
+  account: string;
+  credential: string;
+  purpose: string;
+  setup_secret: string | null;
+  tries: Generated<number>;
+  created_at: number;
+  expires_at: number;
+}
+
 export interface StateSchema {
   accounts: AccountTable;
   sessions: SessionTable;
@@ -273,13 +295,15 @@ export interface StateSchema {
   recovery_addresses: RecoveryAddressTable;
   backup_codes: BackupCodeTable;
   password_resets: PasswordResetTable;
+  two_step: TwoStepTable;
+  pending_sign_ins: PendingSignInTable;
 }
 
 /** In dependency order, for copying from one store to another. */
 export const STATE_TABLES = [
   "accounts", "sessions", "session_accounts", "labels", "trusted_senders", "instance_settings", "admin_log",
   "contact_books", "contacts", "contact_emails", "contact_deletions", "contact_labels", "contact_dates", "calendars", "events", "push_subscriptions",
-  "identities", "recovery_addresses", "backup_codes", "password_resets",
+  "identities", "recovery_addresses", "backup_codes", "password_resets", "two_step", "pending_sign_ins",
 ] as const;
 
 export type Dialect = "sqlite" | "postgres" | "mysql";

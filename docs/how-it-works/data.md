@@ -26,7 +26,11 @@ The **state store** (`state.db`, or your `DATABASE_URL` database) holds:
   [Calendar](./calendar.md));
 - for a mailbox that set recovery up: its recovery address, a code's keyed hash while one
   is waiting, and its backup codes, only as keyed hashes; and reset tokens, as keyed
-  hashes, until a day after they lapse (see [Getting back in](./recovery.md)).
+  hashes, until a day after they lapse (see [Getting back in](./recovery.md));
+- for a mailbox with two-step sign-in on: its authenticator secret, encrypted with the
+  server secret, when it was turned on and the last code's time; and sign-ins waiting for
+  their second step, for ten minutes at most, each password encrypted with a key only the
+  browser has (see [Two-step sign-in](./two-step.md)).
 
 The **data directory** (`DATA_DIR`, `/data` in the image) holds:
 

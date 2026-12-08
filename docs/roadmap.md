@@ -4,10 +4,16 @@ Viauna is pre-1.0. Work is planned as batches, one release each, in this order; 
 here has a date. What's already out is in the
 [changelog](https://github.com/bryanthomaschen/viauna/blob/main/CHANGELOG.md).
 
-## 0.8: Teams and devices
+## 0.8: Security
 
 - **Closing a mailbox** nobody uses any more, from the admin page: the mail server refuses
   its new mail and its sign-ins and keeps its mail, until an admin reopens it.
+- **Two-step sign-in**: after the password, a code from an authenticator app, or a backup
+  code. Each person can turn it on; an admin can require it for admins or for everyone,
+  and turn it off for someone who lost their phone.
+
+## 0.9: Teams and devices
+
 - **Shared calendars**, with what each person may do: see only when you're busy, see the
   details, or edit. Nobody sees your calendar, not even when you're busy, until you share
   it with them, so a server open to anyone, such as a free email service, shows no one's

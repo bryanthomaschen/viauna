@@ -19,6 +19,8 @@ server/                Node (TypeScript, Hono)
   recovery.ts          getting back in: recovery address, backup codes, Forgot password?, admins' reset links
   breach.ts            new passwords: the rules, and the breached-password check (Pwned Passwords range API)
   mailboxes.ts         closing and reopening mailboxes from the admin page, and what closing ends here
+  twostep.ts           two-step sign-in: authenticator codes (TOTP), setting it up, the waiting second step, an admin turning it off
+  attempts.ts          counting attempts per address or login, for rate limits
   crypto.ts            session cookies, credential encryption, the server secret
   netpolicy.ts         vetting servers entered at sign-in: public addresses only, pinned
   storage.ts           opens both stores at startup; upgrades older layouts

@@ -9,7 +9,8 @@ beforehand. There are two, and you can have both:
 
 - **A recovery address**: another email address of yours, at another provider. A code
   is sent there when you need one.
-- **Backup codes**: ten codes to print or save, each good for one reset.
+- **Backup codes**: ten codes to print or save, each good for one reset. With
+  [two-step sign-in](./two-step.md) on, they also get you in without your phone.
 
 ## Setting it up
 

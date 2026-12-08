@@ -262,7 +262,7 @@ export type SettingDef =
   | (Common<"sessionDays" | "maxAccounts" | "maxUploadMb" | "cacheMb", number> & { type: "integer"; min: number; max: number; unit: string })
   | (Common<"appName", string> & { type: "text"; max: number; required?: boolean })
   | (Common<"admins" | "allowedDomains", string[]> & { type: "list"; item: "address" | "domain" })
-  | (Common<"mailboxAdmin" | "sendAs", string> & { type: "choice"; choices: { value: string; label: string }[] })
+  | (Common<"mailboxAdmin" | "sendAs" | "twoStep", string> & { type: "choice"; choices: { value: string; label: string }[] })
   | (Common<"links", Link[]> & { type: "links" });
 
 export type SettingKey = SettingDef["key"];
@@ -291,6 +291,7 @@ export interface SettingValues {
   mailboxAdmin: "off" | "link" | "command" | "webhook" | "ldap";
   recoveryEmail: boolean;
   recoveryCodes: boolean;
+  twoStep: "off" | "optional" | "admins" | "everyone";
   passwordBreachCheck: boolean;
 }
 
@@ -422,6 +423,17 @@ export const SETTINGS: readonly SettingDef[] = [
     key: "recoveryCodes", env: "PASSWORD_RECOVERY_CODES", type: "boolean", default: true,
     section: "Passwords", label: "Forgot password? With backup codes",
     help: "Let people make a sheet of backup codes, each usable once to choose a new password from the sign-in page. Needs a way above that can reset passwords. Turned off, codes already made are kept but not accepted.",
+  },
+  {
+    key: "twoStep", env: "TWO_STEP", type: "choice", default: "optional",
+    choices: [
+      { value: "off", label: "Off" },
+      { value: "optional", label: "Anyone can turn it on" },
+      { value: "admins", label: "Required for admins, optional for everyone else" },
+      { value: "everyone", label: "Required for everyone" },
+    ],
+    section: "Passwords", label: "Two-step sign-in",
+    help: "After the password, a six-digit code from an authenticator app, or a backup code, when signing in here. Mail apps still sign in with the password alone. Where it's required, each mailbox sets it up at its next sign-in. Turned off, what people set up is kept but not asked for.",
   },
   {
     key: "passwordBreachCheck", env: "PASSWORD_BREACH_CHECK", type: "boolean", default: true,

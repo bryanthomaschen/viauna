@@ -21,6 +21,8 @@ const USAGE = `Usage: viauna <command>
   admin list                  who can open the admin page
   admin add ADDRESS           let a mailbox open the admin page
   admin remove ADDRESS        stop a mailbox opening it
+  two-step off ADDRESS        turn off a mailbox's two-step sign-in, for someone who lost
+                              their authenticator app and their backup codes
   changes                     recent changes, newest first
   version                     the version of Viauna
 
@@ -183,6 +185,27 @@ async function close() {
   setState(null);
 }
 
+/** `two-step off ADDRESS`: as an admin can from the admin page; the mailbox is told. */
+async function twoStep(args: string[], io: Output): Promise<number> {
+  const [action, address, ...rest] = args;
+  if (action !== "off" || !address || rest.length) throw new UsageError();
+  const { adminTarget } = await import("./recovery.ts");
+  const { adminTurnOff } = await import("./twostep.ts");
+  let target;
+  try {
+    target = await adminTarget(address);
+  } catch (err) {
+    io.err((err as Error).message);
+    return 1;
+  }
+  if (!(await adminTurnOff(target.login, COMMAND_LINE))) {
+    io.err(`${target.email} doesn't have two-step sign-in on.`);
+    return 1;
+  }
+  io.out(`Two-step sign-in is off for ${target.email}: it signs in with its password, and sets an app up again if this server requires it.`);
+  return 0;
+}
+
 export async function main(argv: string[], io: Output, where: Where = { dataDir: config.dataDir, databaseUrl: config.databaseUrl }): Promise<number> {
   const [command, ...args] = argv;
   if (!command || command === "help" || command === "--help" || command === "-h") {
@@ -193,7 +216,7 @@ export async function main(argv: string[], io: Output, where: Where = { dataDir:
     io.out(VERSION);
     return 0;
   }
-  if (!["settings", "admin", "admins", "changes"].includes(command)) {
+  if (!["settings", "admin", "admins", "changes", "two-step"].includes(command)) {
     io.err(USAGE);
     return 2;
   }
@@ -206,6 +229,7 @@ export async function main(argv: string[], io: Output, where: Where = { dataDir:
     }
     if (command === "settings") return await settings(args, io);
     if (command === "changes") return await changes(io);
+    if (command === "two-step") return await twoStep(args, io);
     return await admins(args, io);
   } catch (err) {
     if (err instanceof UsageError) {

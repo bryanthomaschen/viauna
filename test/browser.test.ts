@@ -694,6 +694,72 @@ describe.skipIf(!enabled)("in a browser", { timeout: 30_000 }, () => {
       }
     });
 
+    it("turns two-step sign-in on in Settings, then asks for a code at sign-in, or a backup code", async () => {
+      const { hotp, stepAt } = await import("../server/twostep.ts");
+      const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+      const keyBytes = (key: string) => {
+        let bits = 0;
+        let value = 0;
+        const out: number[] = [];
+        for (const c of key.replace(/\s+/g, "")) {
+          value = (value << 5) | B32.indexOf(c);
+          bits += 5;
+          if (bits >= 8) {
+            out.push((value >>> (bits - 8)) & 255);
+            bits -= 8;
+          }
+        }
+        return Buffer.from(out);
+      };
+      const { who, p } = await signedInElsewhere();
+      try {
+        await p.goto(`${base}/u/0/settings?tab=accounts`);
+        await p.getByRole("button", { name: "Turn on" }).click();
+        await p.getByLabel(`Password for ${who}`).fill("pass");
+        await p.getByRole("button", { name: "Next" }).click();
+        const key = (await p.getByLabel("Setup key").innerText()).trim();
+        await p.getByLabel("Code from your authenticator app").fill(hotp(keyBytes(key), stepAt(Date.now())));
+        await p.getByRole("button", { name: "Turn on" }).click();
+        const shown = p.getByRole("list", { name: "Backup codes" }).locator("code");
+        await shown.first().waitFor();
+        const codes = await shown.allTextContents();
+        await p.getByRole("button", { name: "I've saved them" }).click();
+        await p.getByText(/On since/).waitFor();
+
+        const signIn = async () => {
+          const out = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+          await out.goto(`${base}/login`);
+          await out.getByLabel("Email address").fill(who);
+          await out.getByLabel("Password").fill("pass");
+          await out.getByRole("button", { name: "Next" }).click();
+          await out.getByRole("heading", { name: "Two-step sign-in" }).waitFor();
+          return out;
+        };
+        const out = await signIn();
+        try {
+          await out.getByLabel("Code from your authenticator app").fill("000000");
+          await out.getByRole("button", { name: "Next" }).click();
+          await out.getByText("That code isn't right.", { exact: false }).waitFor();
+          await out.getByLabel("Code from your authenticator app").fill(hotp(keyBytes(key), stepAt(Date.now()) + 1));
+          await out.getByRole("button", { name: "Next" }).click();
+          await out.waitForURL(/\/u\/0\/inbox/);
+        } finally {
+          await out.context().close();
+        }
+        const withCode = await signIn();
+        try {
+          await withCode.getByRole("button", { name: "Use a backup code" }).click();
+          await withCode.getByLabel("Backup code").fill(codes[0]);
+          await withCode.getByRole("button", { name: "Next" }).click();
+          await withCode.waitForURL(/\/u\/0\/inbox/);
+        } finally {
+          await withCode.context().close();
+        }
+      } finally {
+        await p.context().close();
+      }
+    });
+
     it("lets an admin make a one-time reset link, which a person opens to choose their own password", async () => {
       const { who } = await signedInElsewhere();
       const { COMMAND_LINE, changeSettings } = await import("../server/instance.ts");
@@ -732,11 +798,11 @@ describe.skipIf(!enabled)("in a browser", { timeout: 30_000 }, () => {
         await page.goto(`${base}/u/0/admin`);
         // Not your own.
         await page.getByLabel("Mailbox to close or reopen").fill(user);
-        await page.getByRole("button", { name: "Look up" }).click();
+        await page.locator(".setting", { hasText: "Close or reopen" }).getByRole("button", { name: "Look up" }).click();
         await page.getByText("It's the mailbox you're signed in with").waitFor();
 
         await page.getByLabel("Mailbox to close or reopen").fill(who);
-        await page.getByRole("button", { name: "Look up" }).click();
+        await page.locator(".setting", { hasText: "Close or reopen" }).getByRole("button", { name: "Look up" }).click();
         await page.getByText(`${who} is open.`).waitFor();
         await page.getByRole("button", { name: "Close mailbox" }).click();
         const dialog = page.getByRole("dialog", { name: `Close ${who}?` });

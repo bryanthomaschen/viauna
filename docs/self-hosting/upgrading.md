@@ -63,6 +63,16 @@ long as the data volume and the secret are kept.
 The version you're running is shown at the foot of the sign-in page, and by
 `docker exec viauna viauna version`.
 
+### From 0.7 to 0.8
+
+- **Two-step sign-in is offered**, from Settings > Accounts, to every mailbox on your own
+  mail server (`TWO_STEP=optional`, the default). Set `TWO_STEP=off` to hide it, or
+  `admins` or `everyone` to require it; see [Two-step sign-in](../how-it-works/two-step.md).
+  New tables are made on the first start.
+- **Closing mailboxes** appears on the admin page once your command or webhook answers
+  `status`, `close` and `reopen`; nothing changes until it does. See
+  [Closing mailboxes](./passwords.md#closing-mailboxes).
+
 ### From 0.6 to 0.7
 
 - **`PASSWORD_CHANGE` is now `MAILBOX_ADMIN`**, and each `PASSWORD_CHANGE_*` variable is

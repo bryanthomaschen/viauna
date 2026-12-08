@@ -32,6 +32,7 @@ export default defineConfig({
           { text: "Filters and vacation", link: "/using/filters" },
           { text: "Command menu and shortcuts", link: "/using/shortcuts" },
           { text: "Getting back in", link: "/using/recovery" },
+          { text: "Two-step sign-in", link: "/using/two-step" },
         ],
       },
       {
@@ -67,6 +68,7 @@ export default defineConfig({
           { text: "Live updates and settings", link: "/how-it-works/live-updates" },
           { text: "Sessions", link: "/how-it-works/sessions" },
           { text: "Getting back in", link: "/how-it-works/recovery" },
+          { text: "Two-step sign-in", link: "/how-it-works/two-step" },
           { text: "Your data", link: "/how-it-works/data" },
           { text: "Filters", link: "/how-it-works/filters" },
           { text: "Contacts", link: "/how-it-works/contacts" },

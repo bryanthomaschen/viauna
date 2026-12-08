@@ -129,6 +129,15 @@ Limits built into Viauna. The ones you can change are settings: see
 | Backup codes | 10 at a time, each good once |
 | A reset token | 15 minutes from recovery, 24 hours from an admin's link; one use |
 
+## Two-step sign-in
+
+| Limit | Value |
+|---|---|
+| A sign-in waiting for its code | 10 minutes, and 5 wrong codes |
+| Codes tried | 10 per mailbox and 20 per client address every 15 minutes |
+| A code from the app | Its 30 seconds, or the 30 either side; each works once |
+| A new app being set up | 15 minutes to enter its first code; 10 tries every 15 minutes |
+
 ## Waiting on other systems
 
 | Limit | Value |

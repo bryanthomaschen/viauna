@@ -9,6 +9,24 @@ its notes before moving to it. A patch release (0.2.0 to 0.2.1) only fixes thing
 
 ## Unreleased
 
+### Two-step sign-in
+
+- **Two-step sign-in**: after the password, a six-digit code from an authenticator app,
+  or one of the mailbox's backup codes. Turned on in Settings > Accounts (scan a QR code,
+  enter the first code); backup codes are made then if the mailbox has none. Each code
+  works once, the mailbox is emailed when it's turned on or off or a backup code is used,
+  and five wrong codes end the sign-in. It protects signing in to Viauna; mail apps still
+  sign in with the password alone. See
+  [Two-step sign-in](https://bryanthomaschen.github.io/viauna/using/two-step).
+- **`TWO_STEP`**: `off`, `optional` (the default), `admins` (required for admins) or
+  `everyone`. Where it's required, the next sign-in sets it up before going on, and an
+  admin without it set up turns it on before the admin page opens. Also on the admin page.
+- **An admin can turn it off** for someone who lost their phone and their backup codes,
+  from the admin page (Mailboxes > Two-step sign-in) or with `viauna two-step off
+  ADDRESS`. Recorded in Recent changes; the mailbox and its recovery address are emailed.
+- **Backup codes** also get people in without their phone where two-step sign-in is on,
+  so they can be made even where passwords can't be reset.
+
 ### Closing mailboxes
 
 - **Close a mailbox** nobody uses any more, and reopen it later, from the admin page

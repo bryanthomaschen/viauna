@@ -75,6 +75,7 @@ What the page can change:
 | Changing and resetting passwords | `MAILBOX_ADMIN` (`PASSWORD_CHANGE` before 0.7) | Off, or one of the ways the environment set up. See [Passwords](../self-hosting/passwords.md). |
 | Forgot password? with a recovery address, with backup codes | `PASSWORD_RECOVERY_EMAIL`, `PASSWORD_RECOVERY_CODES` | Each way in, on or off. Turned off, what people set up is kept but not used. See [Getting back in](../how-it-works/recovery.md). |
 | Refuse breached passwords | `PASSWORD_BREACH_CHECK` | See [Breached passwords](../how-it-works/recovery.md#breached-passwords). |
+| Two-step sign-in | `TWO_STEP` | Off; anyone can turn it on (the default); required for admins; or required for everyone. Required for admins, an admin without it set up turns it on in Settings before this page opens. See [Two-step sign-in](../how-it-works/two-step.md). |
 
 ### Mailboxes
 
@@ -92,6 +93,13 @@ in mail apps; its mail is kept. Every browser signed in to it is signed out. **R
 mailbox** undoes it, and its owner signs in again. Both are recorded in Recent changes.
 You can't close the mailbox you're signed in with. It needs a backend that can close
 mailboxes (see [Closing mailboxes](../self-hosting/passwords.md#closing-mailboxes)).
+
+**Two-step sign-in**, for someone who lost their phone and their backup codes: enter their
+address and choose **Look up**, then **Turn off**, and confirm. They then sign in with
+their password alone, or set it up again where it's required; they and their recovery
+address are emailed, and it's recorded in Recent changes. Check that it's really them
+asking first: this is how someone who stole a password would try to get past the second
+step. The command line does the same: `viauna two-step off ADDRESS`.
 
 ### What the page can never change
 

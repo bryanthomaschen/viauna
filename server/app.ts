@@ -13,6 +13,7 @@ import {
   credentialsFor,
   isSignedIn,
   keepServerPassword,
+  finishSignIn,
   loadSession,
   signIn,
   signOutAccount,
@@ -92,9 +93,11 @@ import { attachmentList, editorHtml, render } from "./mail/render.ts";
 import { parseQuery, searchThreads } from "./mail/search.ts";
 import { type View, conversation, listThreads, parseView } from "./mail/views.ts";
 import { lookUpMailbox, setOpen } from "./mailboxes.ts";
+import { TwoStepError, adminTurnOff, beginSetup, finishSetup, required as twoStepRequired, turnOff, twoStepOf, twoStepStatus } from "./twostep.ts";
 import { canClose, canReset, passwordChangeFor } from "./password.ts";
 import {
   RecoveryError,
+  adminTarget,
   confirmRecoveryAddress,
   createResetLink,
   finishReset,
@@ -224,7 +227,7 @@ export function createApp() {
     if (err instanceof ContactError) return c.json({ error: err.message }, err.status as 400);
     if (err instanceof FilterError) return c.json({ error: err.message }, err.status as 400);
     if (err instanceof IdentityError) return c.json({ error: err.message }, err.status);
-    if (err instanceof RecoveryError) return c.json({ error: err.message }, err.status);
+    if (err instanceof RecoveryError || err instanceof TwoStepError) return c.json({ error: err.message }, err.status);
     if (err instanceof CalendarError) return c.json({ error: err.message }, err.status as 400);
     if (err instanceof FeedError || err instanceof PushError) return c.json({ error: err.message }, 400);
     log.error("request failed", { path: c.req.path, error: (err as Error).message, stack: (err as Error).stack });
@@ -305,8 +308,22 @@ export function createApp() {
       userAgent: c.req.header("user-agent") ?? "",
     });
     if (!result.ok) return c.json({ error: result.error }, result.status as 400);
+    // The password was right, and a second step comes next (twostep.ts).
+    if ("twoStep" in result) return c.json({ twoStep: result.twoStep });
     if (result.cookie) setSessionCookie(c, result.cookie);
     return c.json({ index: result.index });
+  });
+
+  // The second step: a code from the authenticator app or a backup code, or the first code
+  // from a new app where two-step sign-in is required. `codes`: new backup codes, shown once.
+  app.post("/api/auth/two-step", async (c) => {
+    const body = await c.req.json().catch(() => ({}));
+    const auth = c.get("auth");
+    const result = await finishSignIn(body, body.add && auth ? auth : null, { ip: clientIp(c), userAgent: c.req.header("user-agent") ?? "" });
+    if (!result.ok) return c.json({ error: result.error }, result.status as 400);
+    if ("twoStep" in result) return c.json({ error: "Sign in again." }, 400);
+    if (result.cookie) setSessionCookie(c, result.cookie);
+    return c.json({ index: result.index, codes: result.codes });
   });
 
   app.post("/api/auth/logout", async (c) => {
@@ -1003,6 +1020,12 @@ export function createApp() {
     c.json(await newBackupCodes(c.get("rt").account, await c.req.json().catch(() => ({})), { ip: clientIp(c) })),
   );
 
+  // Two-step sign-in (twostep.ts): set up with the password, then the app's first code.
+  acct.get("/two-step", async (c) => c.json(await twoStepStatus(c.get("rt").account)));
+  acct.post("/two-step/begin", async (c) => c.json(await beginSetup(c.get("rt").account, await c.req.json().catch(() => ({})), { ip: clientIp(c) })));
+  acct.post("/two-step/finish", async (c) => c.json(await finishSetup(c.get("rt").account, await c.req.json().catch(() => ({})))));
+  acct.post("/two-step/off", async (c) => c.json(await turnOff(c.get("rt").account, await c.req.json().catch(() => ({})), { ip: clientIp(c) })));
+
   acct.put("/settings", async (c) => {
     const result = await updateSettings(c.get("rt").account.id, await c.req.json());
     if ("error" in result) return c.json(result, 400);
@@ -1125,6 +1148,10 @@ export function createApp() {
     const sa = auth?.accounts[int(c.req.param("a"))];
     if (!auth || !sa) return c.json({ error: "Not signed in.", reauth: true }, 401);
     if (!isAdmin(sa.account)) return c.json({ error: "Only admins can open this page." }, 403);
+    // TWO_STEP=admins (or everyone): an admin without it set up turns it on in Settings first.
+    if (twoStepRequired(sa.account) && !(await twoStepStatus(sa.account)).on) {
+      return c.json({ error: "This server requires two-step sign-in for admins. Turn it on in Settings > Accounts, then come back.", needsTwoStep: true }, 403);
+    }
     const creds = credentialsFor(auth, sa);
     if (!creds) return c.json({ error: "Your session has expired. Sign in again.", reauth: true }, 401);
     if ((await stillProven(sa.account, creds)) === false) {
@@ -1150,6 +1177,17 @@ export function createApp() {
   admin.post("/reset-link", async (c) => {
     const link = await createResetLink(c.get("sa").account, await c.req.json().catch(() => ({})));
     return c.json({ ...link, changes: await recentChanges() });
+  });
+
+  // Two-step sign-in, for someone who lost their phone and their backup codes.
+  admin.get("/two-step", async (c) => {
+    const target = await adminTarget(c.req.query("address"));
+    return c.json({ email: target.email, ...(await twoStepOf(target.login)) });
+  });
+  admin.post("/two-step/off", async (c) => {
+    const target = await adminTarget((await c.req.json().catch(() => ({}))).address);
+    if (!(await adminTurnOff(target.login, c.get("sa").account.login))) throw new TwoStepError(`${target.address} doesn't have two-step sign-in on.`, 404);
+    return c.json({ email: target.email, on: false, since: null, changes: await recentChanges() });
   });
 
   admin.get("/mailbox", async (c) => c.json(await lookUpMailbox(c.get("sa").account, { address: c.req.query("address") })));

@@ -24,6 +24,7 @@ import type {
   FiltersState,
   Vacation,
   Conversation,
+  AuthenticatorSetup,
   MailboxInfo,
   MailboxesResponse,
   MessageRef,
@@ -35,6 +36,8 @@ import type {
   SessionAccount,
   SettingValue,
   Settings,
+  TwoStepStatus,
+  WaitingSignIn,
   ThreadsResponse,
   Label,
   Link,
@@ -44,10 +47,13 @@ import type {
 export class ApiError extends Error {
   status: number;
   reauth: boolean;
-  constructor(message: string, status: number, reauth: boolean) {
+  /** The admin page: this server requires two-step sign-in of admins, and it isn't on. */
+  needsTwoStep: boolean;
+  constructor(message: string, status: number, reauth: boolean, needsTwoStep = false) {
     super(message);
     this.status = status;
     this.reauth = reauth;
+    this.needsTwoStep = needsTwoStep;
   }
 }
 
@@ -75,8 +81,8 @@ async function request<T>(method: string, url: string, body?: unknown, headers: 
     data = null;
   }
   if (!res.ok) {
-    const d = data as { error?: string; reauth?: boolean } | null;
-    throw new ApiError(d?.error || `Request failed (${res.status})`, res.status, !!d?.reauth);
+    const d = data as { error?: string; reauth?: boolean; needsTwoStep?: boolean } | null;
+    throw new ApiError(d?.error || `Request failed (${res.status})`, res.status, !!d?.reauth, !!d?.needsTwoStep);
   }
   return data as T;
 }
@@ -87,7 +93,10 @@ export const api = {
   config: () => request<AppConfig>("GET", "/api/config"),
   session: () => request<{ accounts: SessionAccount[] }>("GET", "/api/session"),
   login: (body: { email: string; password: string; username?: string; add?: boolean; imap?: unknown; smtp?: unknown }) =>
-    request<{ index: number }>("POST", "/api/auth/login", body),
+    request<{ index: number; twoStep?: undefined } | { twoStep: WaitingSignIn; index?: undefined }>("POST", "/api/auth/login", body),
+  /** The second step of a sign-in; `codes`: new backup codes, made as two-step was set up, shown once. */
+  twoStepSignIn: (token: string, code: string, add: boolean) =>
+    request<{ index: number; codes?: string[] }>("POST", "/api/auth/two-step", { token, code, add }),
   logout: (index?: number) => request<{ ok: true }>("POST", "/api/auth/logout", index === undefined ? {} : { index }),
 
   mailboxes: (a: number) => request<MailboxesResponse>("GET", `${u(a)}/mailboxes`),
@@ -245,6 +254,15 @@ export const api = {
   confirmRecoveryAddress: (a: number, code: string) => request<RecoveryStatus>("POST", `${u(a)}/recovery/address/confirm`, { code }),
   removeRecoveryAddress: (a: number, password: string) => request<RecoveryStatus>("POST", `${u(a)}/recovery/address/remove`, { password }),
   newBackupCodes: (a: number, password: string) => request<{ codes: string[]; status: RecoveryStatus }>("POST", `${u(a)}/recovery/backup-codes`, { password }),
+  // Two-step sign-in, set up while signed in.
+  twoStep: (a: number) => request<TwoStepStatus>("GET", `${u(a)}/two-step`),
+  beginTwoStep: (a: number, password: string) => request<AuthenticatorSetup>("POST", `${u(a)}/two-step/begin`, { password }),
+  finishTwoStep: (a: number, code: string) => request<{ status: TwoStepStatus; codes?: string[] }>("POST", `${u(a)}/two-step/finish`, { code }),
+  twoStepOff: (a: number, password: string, code: string) => request<TwoStepStatus>("POST", `${u(a)}/two-step/off`, { password, code }),
+  adminTwoStep: (a: number, address: string) =>
+    request<{ email: string; on: boolean; since: number | null }>("GET", `/api/admin/${a}/two-step?address=${encodeURIComponent(address)}`),
+  adminTwoStepOff: (a: number, address: string) =>
+    request<{ email: string; on: boolean; since: null; changes: AdminChange[] }>("POST", `/api/admin/${a}/two-step/off`, { address }),
   // Forgot password?, and an admin's reset link: no session needed.
   startRecovery: (email: string) => request<{ ok: true }>("POST", "/api/recovery/start", { email }),
   verifyRecovery: (email: string, code: string) => request<{ token: string; email: string; expiresAt: number }>("POST", "/api/recovery/verify", { email, code }),

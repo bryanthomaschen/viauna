@@ -15,6 +15,8 @@ import { EditorArea, FormatBar, useMailEditor } from "./Editor";
 import { MOD_KEY } from "./CommandMenu";
 import { FiltersTab, VacationSetting } from "./Filters";
 import { RemindersField } from "./Reminders";
+import { BackupCodes } from "./BackupCodes";
+import { TwoStepSettings } from "./TwoStep";
 
 type Tab = "general" | "accounts" | "labels" | "folders" | "filters" | "calendar";
 
@@ -351,6 +353,7 @@ function Accounts() {
         </div>
       )}
       {changingPassword && <PasswordDialog onClose={() => setChangingPassword(false)} />}
+      <TwoStepSettings />
       <Recovery />
       <div className="setting">
         <div className="name">Signed-in accounts</div>
@@ -622,7 +625,11 @@ function Recovery() {
     <div className="setting">
       <div className="name">
         Recovery
-        <small>If you forget your password, these get you back in from the sign-in page, under Forgot password?</small>
+        <small>
+          {s.codesFor.signIn && !s.codesFor.reset
+            ? "If you lose your phone, a backup code gets you in in place of a code from your authenticator app."
+            : "If you forget your password, these get you back in from the sign-in page, under Forgot password?"}
+        </small>
       </div>
       <div className="options recovery">
         {(s.emailOffered || s.address) && (
@@ -664,7 +671,7 @@ function Recovery() {
             <div className="recovery-head">Backup codes</div>
             <p className="identity-note">
               {!s.backupCodes
-                ? "Ten codes to print or save, each good for one reset. Keep them away from this computer."
+                ? `Ten codes to print or save, each good once${s.codesFor.signIn && s.codesFor.reset ? ": to sign in without your phone, or to reset your password" : s.codesFor.signIn ? ", to sign in without your phone" : ", for one reset"}. Keep them away from this computer.`
                 : !s.codesOffered
                   ? "Not used: this server has turned backup codes off."
                   : `${s.backupCodes.left} of ${s.backupCodes.total} left, made ${relative(s.backupCodes.createdAt)}.`}
@@ -691,7 +698,7 @@ function Recovery() {
           }}
         />
       )}
-      {codes && <BackupCodes email={acct.email} codes={codes} onClose={() => setCodes(null)} />}
+      {codes && <BackupCodes email={acct.email} codes={codes} use={s.codesFor} onClose={() => setCodes(null)} />}
     </div>
   );
 }
@@ -754,41 +761,6 @@ function ConfirmWithPassword({ what, email, current, onClose, onDone }: {
           </button>
         </div>
       </form>
-    </Modal>
-  );
-}
-
-/** The new backup codes, shown once: to copy, download or print. */
-function BackupCodes({ email, codes, onClose }: { email: string; codes: string[]; onClose: () => void }) {
-  const sheet = `Backup codes for ${email}\nEach can be used once, under Forgot password? on the sign-in page.\n\n${codes.join("\n")}\n`;
-  const download = () => {
-    const url = URL.createObjectURL(new Blob([sheet], { type: "text/plain" }));
-    const a = Object.assign(document.createElement("a"), { href: url, download: `backup-codes-${email}.txt` });
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-  const print = () => {
-    const w = window.open("", "_blank", "noopener=no,width=600,height=700");
-    if (!w) return;
-    const escape = (t: string) => t.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`);
-    w.document.write(`<title>Backup codes</title><pre style="font: 16px/1.8 ui-monospace, monospace; padding: 24px">${escape(sheet)}</pre>`);
-    w.document.close();
-    w.print();
-  };
-  return (
-    <Modal open onClose={onClose} title="Your backup codes">
-      <p className="dialog-text" style={{ fontSize: 14 }}>
-        Save these now: they won't be shown again. Each works once. Keep them somewhere safe, away from this computer.
-      </p>
-      <ol className="backup-codes" aria-label="Backup codes">
-        {codes.map((c) => <li key={c}><code>{c}</code></li>)}
-      </ol>
-      <div className="buttons">
-        <button type="button" className="btn btn-text" onClick={() => void navigator.clipboard.writeText(sheet).then(() => toast("Copied."))}>Copy</button>
-        <button type="button" className="btn btn-text" onClick={download}>Download</button>
-        <button type="button" className="btn btn-text" onClick={print}>Print</button>
-        <button type="button" className="btn btn-primary" onClick={onClose}>I've saved them</button>
-      </div>
     </Modal>
   );
 }

@@ -16,7 +16,7 @@
 // anyone which mailboxes do.
 import crypto from "node:crypto";
 import { MIN_PASSWORD, newPasswordProblem } from "./breach.ts";
-import { giveBack, take } from "./auth.ts";
+import { giveBack, take } from "./attempts.ts";
 import { config, endpointKey, onOwnServer, setting, verifiedAddress } from "./config.ts";
 import { getServerSecret, sha256 } from "./crypto.ts";
 import { verifyLogin } from "./imap/connection.ts";
@@ -115,7 +115,7 @@ function cleanAddress(input: unknown): string {
 }
 
 /** Re-proves the mailbox password before recovery is changed, counted like a password change. */
-async function provePassword(account: AccountInfo, password: unknown, ip: string): Promise<void> {
+export async function provePassword(account: AccountInfo, password: unknown, ip: string): Promise<void> {
   const pass = typeof password === "string" ? password : "";
   if (!pass) throw new RecoveryError("Enter your password.");
   const key = `password:${account.login.toLowerCase()}`;
@@ -135,7 +135,7 @@ const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)}
 const spaced = (code: string) => `${code.slice(0, 4)} ${code.slice(4)}`;
 const when = (at: number) => new Date(at).toUTCString().replace("GMT", "UTC");
 
-function mail(subject: string, paragraphs: string[], code?: string) {
+export function mail(subject: string, paragraphs: string[], code?: string) {
   const text = paragraphs.join("\n\n").replace("{code}", code ? `    ${spaced(code)}` : "");
   const html = paragraphs
     .map((p) => (p === "{code}" && code ? `<p style="font-size:24px;letter-spacing:2px;margin:16px 0"><b>${spaced(code)}</b></p>` : `<p>${escape(p)}</p>`))
@@ -144,7 +144,7 @@ function mail(subject: string, paragraphs: string[], code?: string) {
 }
 
 /** A notice from Viauna's own sender; if there's none, or it fails, that's only logged. */
-async function notify(to: string | null, content: { subject: string; text: string; html: string }, what: string) {
+export async function notify(to: string | null, content: { subject: string; text: string; html: string }, what: string) {
   if (!to || !config.sender) return;
   try {
     await sendAsSender(to, content);
@@ -154,12 +154,25 @@ async function notify(to: string | null, content: { subject: string; text: strin
 }
 
 /** The mailbox's own address, for notices: as its mail server vouched for it. */
-async function mailboxAddress(accountId: number): Promise<string | null> {
+export async function mailboxAddress(accountId: number): Promise<string | null> {
   const row = await state().selectFrom("accounts").select(["login", "email", "imap"]).where("id", "=", accountId).executeTakeFirst();
   return row ? verifiedAddress({ ...row, imap: JSON.parse(row.imap) }) : null;
 }
 
-const STRAIGHT_AWAY = "If this wasn't you, change your password now, or ask whoever runs this mail server for help.";
+/** The mailbox's confirmed recovery address, if it has one, for notices that go to both. */
+export async function confirmedRecoveryAddress(accountId: number): Promise<string | null> {
+  const row = await state().selectFrom("recovery_addresses").select(["address", "confirmed_at"]).where("account_id", "=", accountId).executeTakeFirst();
+  return row?.confirmed_at ? row.address : null;
+}
+
+/** Whether the mailbox signs in here with a second step (twostep.ts), so backup codes have that use too. */
+async function twoStepOn(account: AccountInfo): Promise<boolean> {
+  if (setting("twoStep") === "off" || !onOwnServer(account)) return false;
+  const row = await state().selectFrom("two_step").select("secret").where("account_id", "=", account.id).executeTakeFirst();
+  return !!row?.secret;
+}
+
+export const STRAIGHT_AWAY = "If this wasn't you, change your password now, or ask whoever runs this mail server for help.";
 
 // ------------------------------------------------------------ setting it up
 
@@ -168,8 +181,10 @@ export interface RecoveryStatus {
   offered: boolean;
   /** A recovery address can be used (turned on, and Viauna has a sender to email codes from). */
   emailOffered: boolean;
-  /** Backup codes can be used. */
+  /** Backup codes can be made: for Forgot password?, or for two-step sign-in, or both. */
   codesOffered: boolean;
+  /** What they're good for here: choosing a new password, and signing in without the authenticator app. */
+  codesFor: { reset: boolean; signIn: boolean };
   address: string | null;
   confirmed: boolean;
   /** When a code to confirm the address went; null if none is waiting. */
@@ -183,10 +198,12 @@ export async function recoveryStatus(account: AccountInfo): Promise<RecoveryStat
   const row = await state().selectFrom("recovery_addresses").selectAll().where("account_id", "=", account.id).executeTakeFirst();
   const codes = await state().selectFrom("backup_codes").select(["used_at", "created_at"]).where("account_id", "=", account.id).execute();
   const waiting = !!row && !row.confirmed_at && row.code_purpose === "confirm" && (row.code_expires_at ?? 0) > Date.now() && row.code_tries < RECOVERY_LIMITS.tries;
+  const signIn = await twoStepOn(account);
   return {
-    offered: here,
+    offered: here || signIn,
     emailOffered: here && email,
-    codesOffered: here && codesOn,
+    codesOffered: (here && codesOn) || signIn,
+    codesFor: { reset: here && codesOn, signIn },
     address: row?.address ?? null,
     confirmed: !!row?.confirmed_at,
     codeSentAt: waiting ? row!.code_sent_at : null,
@@ -333,6 +350,15 @@ export async function removeRecoveryAddress(account: AccountInfo, input: { passw
 export async function newBackupCodes(account: AccountInfo, input: { password?: unknown }, meta: { ip: string }): Promise<{ codes: string[]; status: RecoveryStatus }> {
   await mustBeOffered(account, "codes");
   await provePassword(account, input.password, meta.ip);
+  const codes = await issueBackupCodes(account);
+  return { codes, status: await recoveryStatus(account) };
+}
+
+/**
+ * A new set of backup codes for the mailbox, voiding the old, with a notice to it. For
+ * Settings, after the password; and when two-step sign-in is first set up.
+ */
+export async function issueBackupCodes(account: AccountInfo): Promise<string[]> {
   const codes = Array.from({ length: RECOVERY_LIMITS.backupCodes }, newBackupCode);
   const now = Date.now();
   const had = await state().transaction().execute(async (trx) => {
@@ -344,11 +370,31 @@ export async function newBackupCodes(account: AccountInfo, input: { password?: u
     return Number(old.numDeletedRows) > 0;
   });
   log.info("backup codes made", { account: account.id, replaced: had });
+  const { codesFor } = await recoveryStatus(account);
+  const use = codesFor.signIn && codesFor.reset ? "to sign in without your authenticator app, or to choose a new password" : codesFor.signIn ? "to sign in without your authenticator app" : "to choose a new password";
   void notify(await mailboxAddress(account.id), mail(had ? "New backup codes were made" : "Backup codes were made", [
-    `${RECOVERY_LIMITS.backupCodes} backup codes were made for ${account.email}; each can be used once to choose a new password.${had ? " The old ones no longer work." : ""}`,
+    `${RECOVERY_LIMITS.backupCodes} backup codes were made for ${account.email}; each can be used once ${use}.${had ? " The old ones no longer work." : ""}`,
     `${STRAIGHT_AWAY} Make new ones in Settings > Accounts, under Recovery, which voids these.`,
   ]), "backup codes made");
-  return { codes, status: await recoveryStatus(account) };
+  return codes;
+}
+
+/** Uses up one of the mailbox's backup codes, if `input` is one that's left. */
+export async function useBackupCode(accountId: number, input: string): Promise<boolean> {
+  const used = await state()
+    .updateTable("backup_codes")
+    .set({ used_at: Date.now() })
+    .where("account_id", "=", accountId)
+    .where("code_hash", "=", backupHash(accountId, normalizeBackupCode(input)))
+    .where("used_at", "is", null)
+    .executeTakeFirst();
+  return Number(used.numUpdatedRows) > 0;
+}
+
+/** How many of the mailbox's backup codes are left. */
+export async function backupCodesLeft(accountId: number): Promise<number> {
+  const rows = await state().selectFrom("backup_codes").select("used_at").where("account_id", "=", accountId).execute();
+  return rows.filter((r) => !r.used_at).length;
 }
 
 // ------------------------------------------------------------ Forgot password?
@@ -397,15 +443,7 @@ export async function verifyRecovery(input: { email?: unknown; code?: unknown },
   if (account && isEmailedCode(code)) {
     if (offered.email && (await takeCode(account.id, "reset", code))) method = "email";
   } else if (account && offered.codes) {
-    const hash = backupHash(account.id, normalizeBackupCode(code));
-    const used = await state()
-      .updateTable("backup_codes")
-      .set({ used_at: Date.now() })
-      .where("account_id", "=", account.id)
-      .where("code_hash", "=", hash)
-      .where("used_at", "is", null)
-      .executeTakeFirst();
-    if (Number(used.numUpdatedRows)) method = "backup";
+    if (await useBackupCode(account.id, code)) method = "backup";
   } else {
     backupHash(0, normalizeBackupCode(code)); // the same work either way
   }

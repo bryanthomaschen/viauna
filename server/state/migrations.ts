@@ -440,6 +440,34 @@ export function migrations(dialect: Dialect): MigrationProvider {
           .execute();
       },
     },
+
+    // 0.8: two-step sign-in (twostep.ts). A mailbox's authenticator secret, encrypted with
+    // the server's secret, and the last time step a code was taken for, so each code works
+    // once; a new secret waiting for its first code. And sign-ins waiting for their code:
+    // the password encrypted with a key only the browser has, for ten minutes.
+    "0015_two_step": {
+      async up(db: Kysely<any>) {
+        await table(db, "two_step")
+          .addColumn("account_id", "integer", (c) => c.primaryKey())
+          .addColumn("secret", "text") // null while only a new one is waiting
+          .addColumn("on_since", "bigint")
+          .addColumn("last_step", "bigint")
+          .addColumn("pending_secret", "text")
+          .addColumn("pending_at", "bigint")
+          .addForeignKeyConstraint("two_step_account", ["account_id"], "accounts", ["id"], (fk) => fk.onDelete("cascade"))
+          .execute();
+        await table(db, "pending_sign_ins")
+          .addColumn("id", "varchar(64)", (c) => c.primaryKey()) // sha256 of the token's first half
+          .addColumn("account", "text", (c) => c.notNull()) // JSON: login, email, imap, smtp
+          .addColumn("credential", "text", (c) => c.notNull()) // encrypted with the token's second half
+          .addColumn("purpose", "varchar(8)", (c) => c.notNull()) // "code", or "setup" when it's required
+          .addColumn("setup_secret", "text") // for "setup": the new secret, encrypted with the server's
+          .addColumn("tries", "integer", (c) => c.notNull().defaultTo(0))
+          .addColumn("created_at", "bigint", (c) => c.notNull())
+          .addColumn("expires_at", "bigint", (c) => c.notNull())
+          .execute();
+      },
+    },
   };
   return { getMigrations: async () => all };
 }

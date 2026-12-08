@@ -60,6 +60,8 @@ works with the mail server you already run.
 - **Getting back in** — **Forgot password?** with a recovery address or backup codes each
   person sets up, or a one-time reset link from an admin, who never sees the new
   password; new passwords are checked against known data breaches.
+- **Two-step sign-in** — a code from an authenticator app after the password, or a backup
+  code; optional, or required for admins or for everyone.
 - **A command menu** — ⌘K or Ctrl+K, then type: any action, folder, label or setting.
   Single-key shortcuts (`c` `/` `j` `k` `e` `#` `r` `a` `f` `z` `g i` …) are
   there too, off until you turn them on.
@@ -104,7 +106,8 @@ Everything is on **[the docs site](https://bryanthomaschen.github.io/viauna/)**,
 - **[Quick start](docs/quick-start.md)**
 - **Using Viauna**: [the basics](docs/using/basics.md) · [search](docs/using/search.md) ·
   [contacts](docs/using/contacts.md) · [calendar](docs/using/calendar.md) · [filters and vacation](docs/using/filters.md) ·
-  [keyboard shortcuts](docs/using/shortcuts.md) · [getting back in](docs/using/recovery.md)
+  [keyboard shortcuts](docs/using/shortcuts.md) · [getting back in](docs/using/recovery.md) ·
+  [two-step sign-in](docs/using/two-step.md)
 - **Administration**: [the admin page](docs/administration/admin-page.md) ·
   [the command line](docs/administration/command-line.md)
 - **Self-hosting**: [getting started](docs/self-hosting/getting-started.md) ·
@@ -121,6 +124,7 @@ Everything is on **[the docs site](https://bryanthomaschen.github.io/viauna/)**,
   [mail sync](docs/how-it-works/sync.md) ·
   [live updates and settings](docs/how-it-works/live-updates.md) ·
   [sessions](docs/how-it-works/sessions.md) · [recovery](docs/how-it-works/recovery.md) ·
+  [two-step sign-in](docs/how-it-works/two-step.md) ·
   [your data](docs/how-it-works/data.md) ·
   [filters](docs/how-it-works/filters.md) · [contacts](docs/how-it-works/contacts.md) · [calendar](docs/how-it-works/calendar.md) ·
   [limits](docs/how-it-works/limits.md)

@@ -272,6 +272,34 @@ export interface RecoveryStatus {
   /** When a code to confirm the address went; null if none is waiting. */
   codeSentAt: number | null;
   backupCodes: { left: number; total: number; createdAt: number } | null;
+  /** What backup codes are good for here: choosing a new password, and signing in without the authenticator app. */
+  codesFor: { reset: boolean; signIn: boolean };
+}
+
+// ---------------------------------------------------------------- two-step sign-in
+
+export interface TwoStepStatus {
+  offered: boolean;
+  on: boolean;
+  since: number | null;
+  /** This server requires it of this mailbox, so it can't be turned off. */
+  required: boolean;
+  backupCodesLeft: number;
+}
+
+/** What an authenticator app needs: the QR code (an SVG), the otpauth:// address, and the key to type in. */
+export interface AuthenticatorSetup {
+  key: string;
+  uri: string;
+  qr: string;
+}
+
+/** A sign-in whose password was right, waiting for its second step. */
+export interface WaitingSignIn {
+  token: string;
+  kind: "code" | "setup";
+  email: string;
+  app?: AuthenticatorSetup;
 }
 
 // ---------------------------------------------------------------- filters
