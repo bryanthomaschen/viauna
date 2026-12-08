@@ -249,10 +249,15 @@ describe.skipIf(!enabled)("in a browser", { timeout: 30_000 }, () => {
 
     it("acts on the selection, and z undoes it", async () => {
       await inbox();
-      const before = (await rows()).length;
+      // Waits for that conversation to leave, not for one row fewer: the inbox has more than
+      // a page, so the list reloads with the next conversation in its place, and the row
+      // count is one lower for only about 60 ms, which a check every 50 ms can miss.
+      const before = await rows();
+      const archived = before[1];
+      if (before.filter((r) => r === archived).length !== 1) throw new Error(`more than one row reads "${archived}"`);
       await page.locator(".row").nth(1).locator("input.checkbox").click();
       await command("archive", /^Archive/);
-      await until(async () => (await rows()).length === before - 1, "the archive");
+      await until(async () => !(await rows()).includes(archived), "the archive");
       await press("Escape");
       await blur();
     });
