@@ -645,7 +645,10 @@ describe.skipIf(!enabled)("in a browser", { timeout: 30_000 }, () => {
         await p.getByRole("button", { name: "Make backup codes" }).click();
         await p.getByLabel(`Password for ${who}`).fill("pass");
         await p.getByRole("button", { name: "Make codes" }).click();
-        const codes = await p.getByRole("list", { name: "Backup codes" }).locator("code").allTextContents();
+        // allTextContents doesn't wait, and the codes appear only once the server answers.
+        const shown = p.getByRole("list", { name: "Backup codes" }).locator("code");
+        await shown.first().waitFor();
+        const codes = await shown.allTextContents();
         if (codes.length !== 10 || !codes.every((c) => /^[0-9A-Z]{5}-[0-9A-Z]{5}$/.test(c))) throw new Error(`codes shown: ${JSON.stringify(codes)}`);
         await p.getByRole("button", { name: "I've saved them" }).click();
         await until(async () => (await p.getByText("10 of 10 left").count()) > 0, "the count of codes left");
