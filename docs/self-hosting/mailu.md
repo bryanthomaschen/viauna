@@ -7,7 +7,7 @@ changes and upgrades independently.
 # Add to (or alongside) your Mailu docker-compose.yml
 services:
   viauna:
-    image: ghcr.io/bryanthomaschen/viauna:0.7
+    image: ghcr.io/bryanthomaschen/viauna:0.8
     restart: unless-stopped
     environment:
       PUBLIC_URL: https://webmail.example.com

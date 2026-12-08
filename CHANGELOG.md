@@ -9,6 +9,13 @@ its notes before moving to it. A patch release (0.2.0 to 0.2.1) only fixes thing
 
 ## Unreleased
 
+## 0.8.0 - 2026-12-08
+
+Security: two-step sign-in, with a code from an authenticator app after the password,
+which each person can turn on and an admin can require of admins or of everyone; and
+closing a mailbox nobody uses any more, from the admin page, which keeps its mail while
+the mail server refuses its new mail and its sign-ins.
+
 ### Two-step sign-in
 
 - **Two-step sign-in**: after the password, a six-digit code from an authenticator app,

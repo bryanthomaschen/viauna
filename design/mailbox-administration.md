@@ -3,8 +3,8 @@
 > [!NOTE]
 > Released in 0.7.0: changing and resetting passwords, recovery, admin reset links and
 > the breach check; see [Passwords](../docs/self-hosting/passwords.md) and
-> [Getting back in](../docs/how-it-works/recovery.md). Built for 0.8 (on `main`): closing
-> and reopening mailboxes, with `status`; see
+> [Getting back in](../docs/how-it-works/recovery.md). Released in 0.8.0: closing and
+> reopening mailboxes, with `status`; see
 > [Closing mailboxes](../docs/self-hosting/passwords.md#closing-mailboxes); and two-step
 > sign-in, see [its page](../docs/how-it-works/two-step.md). Everything under "Later" is
 > still a proposal. This folder isn't part of the docs site.
@@ -169,7 +169,7 @@ Making a link is recorded in **Recent changes** (who, when, which mailbox).
 ## A second factor for signing in to Viauna
 
 An authenticator app and the same backup codes, asked for after the password at sign-in.
-Built for 0.8 ([how it works](../docs/how-it-works/two-step.md)). Decided (2026-12-08):
+Released in 0.8.0 ([how it works](../docs/how-it-works/two-step.md)). Decided (2026-12-08):
 
 - **Backup codes are a spare key**: the same codes work in either step, Forgot password?
   and the code at sign-in, so the sheet alone gets in. Chosen over requiring two different
@@ -239,8 +239,8 @@ into this repository as an optional image once the actions settle.
 
 1. 0.7: `MAILBOX_ADMIN` with `capabilities`, `changePassword` and `setPassword`;
    recovery; admin reset links; the breach check.
-2. Closing and reopening mailboxes, from the admin page (built for 0.8).
-3. A second factor for signing in to Viauna, with an authenticator app (built for 0.8).
+2. Closing and reopening mailboxes, from the admin page (0.8.0).
+3. A second factor for signing in to Viauna, with an authenticator app (0.8.0).
 4. App passwords.
 
 ## Closing, as built (0.8)

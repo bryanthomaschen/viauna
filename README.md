@@ -87,7 +87,7 @@ docker run -d --name viauna \
   -e PUBLIC_URL=http://localhost:3000 \
   -e IMAP_HOST=imap.example.com \
   -e SMTP_HOST=smtp.example.com \
-  ghcr.io/bryanthomaschen/viauna:0.7
+  ghcr.io/bryanthomaschen/viauna:0.8
 ```
 
 Then open <http://localhost:3000> and sign in with your mailbox address and password.
