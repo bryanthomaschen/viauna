@@ -104,6 +104,10 @@ So that whoever holds the webhook's secret can't take over the server through it
   password?.
 - **Refuse a closed mailbox** (`enabled` false) too. Answer each refusal with an
   `error` saying why: Viauna shows it to the person.
+- **Refuse a new password of exactly 32 lowercase hex characters** (`0-9`, `a-f`), changed
+  or reset. Mailu reads such a password as an app token, finds no token with that secret,
+  and refuses every sign-in without checking the password, so the mailbox would be locked
+  out.
 
 ```yaml
 services:
