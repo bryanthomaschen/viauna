@@ -116,15 +116,24 @@ describe.skipIf(!enabled)("in a browser", { timeout: 30_000 }, () => {
       localStorage.setItem("viauna.prefs", JSON.stringify({ ...prefs, shortcuts: true }));
     });
 
-  /** The password backend: says it changes and resets passwords, and records each request. */
+  /**
+   * The mailbox backend: says it changes and resets passwords and closes mailboxes, keeps
+   * the closed ones in a file, and records each request.
+   */
   const backendCommand = () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "viauna-kb-backend-"));
     resetsFile = path.join(dir, "requests.jsonl");
+    const closed = path.join(dir, "closed.json");
+    fs.writeFileSync(closed, "[]");
     const script = path.join(dir, "backend.mjs");
     fs.writeFileSync(script, `import fs from "node:fs"; let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => {
       const r = JSON.parse(s);
-      if (r.action === "capabilities") console.log(JSON.stringify({ actions: ["changePassword", "setPassword"] }));
-      else fs.appendFileSync(${JSON.stringify(resetsFile)}, s);
+      if (r.action === "capabilities") return console.log(JSON.stringify({ actions: ["changePassword", "setPassword", "status", "close", "reopen"] }));
+      fs.appendFileSync(${JSON.stringify(resetsFile)}, s);
+      const shut = JSON.parse(fs.readFileSync(${JSON.stringify(closed)}, "utf8"));
+      if (r.action === "status") console.log(JSON.stringify({ exists: true, open: !shut.includes(r.login) }));
+      if (r.action === "close") fs.writeFileSync(${JSON.stringify(closed)}, JSON.stringify([...shut, r.login]));
+      if (r.action === "reopen") fs.writeFileSync(${JSON.stringify(closed)}, JSON.stringify(shut.filter((l) => l !== r.login)));
     });`);
     return `"${process.execPath}" "${script}"`;
   };
@@ -711,6 +720,41 @@ describe.skipIf(!enabled)("in a browser", { timeout: 30_000 }, () => {
         const done = backendRequests().filter((r) => r.action === "setPassword" && r.login === who);
         if (done.length !== 1 || done[0].reason !== "admin" || done[0].by !== user) throw new Error(`backend got ${JSON.stringify(done)}`);
       } finally {
+        await changeSettings({ ADMIN_ADDRESSES: null }, COMMAND_LINE);
+      }
+    });
+
+    it("lets an admin close a mailbox, which signs it out, and reopen it", async () => {
+      const { who, p } = await signedInElsewhere();
+      const { COMMAND_LINE, changeSettings } = await import("../server/instance.ts");
+      await changeSettings({ ADMIN_ADDRESSES: user }, COMMAND_LINE);
+      try {
+        await page.goto(`${base}/u/0/admin`);
+        // Not your own.
+        await page.getByLabel("Mailbox to close or reopen").fill(user);
+        await page.getByRole("button", { name: "Look up" }).click();
+        await page.getByText("It's the mailbox you're signed in with").waitFor();
+
+        await page.getByLabel("Mailbox to close or reopen").fill(who);
+        await page.getByRole("button", { name: "Look up" }).click();
+        await page.getByText(`${who} is open.`).waitFor();
+        await page.getByRole("button", { name: "Close mailbox" }).click();
+        const dialog = page.getByRole("dialog", { name: `Close ${who}?` });
+        await dialog.getByRole("button", { name: "Close mailbox" }).click();
+        await page.getByText(`${who} is closed:`).waitFor();
+        await page.locator(".admin-changes").getByText(`Mailbox ${who}`).waitFor();
+        const closes = backendRequests().filter((r) => r.action === "close" && r.login === who);
+        if (closes.length !== 1 || closes[0].by !== user) throw new Error(`backend got ${JSON.stringify(closes)}`);
+
+        // The browser that was signed in to it isn't any more.
+        await p.reload();
+        await p.waitForURL(/\/login/);
+
+        await page.getByRole("button", { name: "Reopen mailbox" }).click();
+        await page.getByText(`${who} is open.`).waitFor();
+        if (!backendRequests().some((r) => r.action === "reopen" && r.login === who)) throw new Error("no reopen sent");
+      } finally {
+        await p.context().close();
         await changeSettings({ ADMIN_ADDRESSES: null }, COMMAND_LINE);
       }
     });

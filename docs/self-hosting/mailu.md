@@ -124,3 +124,49 @@ services:
 The webhook answers `capabilities` with `{"actions": ["changePassword", "setPassword"]}`,
 and checks each request's signature before anything else, as
 [A webhook](./passwords.md#a-webhook) shows.
+
+## Closing mailboxes
+
+Closing a mailbox from Viauna's admin page needs the same webhook to answer `status`,
+`close` and `reopen` ([Closing mailboxes](./passwords.md#closing-mailboxes)). In Mailu a
+closed mailbox is a user with **Enabled** unticked: `GET /api/v1/user/{email}` gives
+`enabled` for `status`, and `PATCH /api/v1/user/{email}` with `{"enabled": false}` (or
+`true`) closes or reopens it. As for resets, refuse anyone who can administer Mailu.
+
+That's only half of closing. Mailu's Enabled stops sign-ins, but its Postfix still
+delivers mail to a disabled user, into a mailbox nobody can read. To refuse that mail too,
+have Postfix ask your webhook service about each recipient, as a
+[socketmap](https://www.postfix.org/socketmap_table.5.html) table. In Mailu's
+`overrides/postfix/postfix.cf` (mounted at `/overrides` in the `smtp` container):
+
+```
+smtpd_recipient_restrictions = check_recipient_access socketmap:inet:mailbox-admin:8025:closed
+```
+
+Postfix then sends the service each recipient address as a netstring, `closed
+ann@example.com`, while the sender is still connected. Answer `OK 550 5.2.1 Mailbox
+disabled, not accepting messages` for an address that must be refused, and `NOTFOUND ` for
+any other, so Postfix carries on as usual:
+
+- **A disabled user**, by address, or with a `+tag` (look up the address without it too).
+- **An alias whose every destination is closed.** `GET
+  http://admin:8080/internal/postfix/alias/{address}` answers where Mailu's own Postfix
+  would deliver it, as a comma-separated string (404: nowhere), with alternative domains
+  and wildcards already applied; follow it through other aliases, and treat a destination
+  outside Mailu as open.
+
+If Mailu can't be asked, answer `TEMP` and a reason: Postfix answers the sender 451, and
+their server tries again later. The same happens while the service is down, so give it
+`restart: unless-stopped`. Keep answers briefly (a minute) if you like, but forget them
+when the webhook closes or reopens a mailbox, so that applies at once. Mailu's `smtp`
+container applies `postfix.cf` as it starts: restart it after changing the file.
+
+To check, from the host:
+
+```bash
+docker compose exec smtp postmap -q closed-one@example.com socketmap:inet:mailbox-admin:8025:closed
+```
+
+which prints the refusal for a closed mailbox, and nothing (exit code 1) for an open one.
+Then the webhook answers `capabilities` with all five:
+`{"actions": ["changePassword", "setPassword", "status", "close", "reopen"]}`.

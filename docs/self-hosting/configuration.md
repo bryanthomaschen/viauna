@@ -100,7 +100,7 @@ environment only.
 | Variable | Default | |
 |---|---|---|
 | `ADMIN_ADDRESSES` | — | **Live.** Comma-separated mailboxes that can open the admin page. They must sign in through `IMAP_HOST`. Set here, the list can't be changed from the page or the command line. See [The admin page](../administration/admin-page.md). |
-| `MAILBOX_ADMIN` | `off` | **Live.** How Viauna changes and resets passwords on your mail server: `off`, `link` (changes only), `command`, `webhook` or `ldap`; each needs its variables below. See [Passwords](./passwords.md). |
+| `MAILBOX_ADMIN` | `off` | **Live.** How Viauna changes and resets passwords, and closes mailboxes, on your mail server: `off`, `link` (changes only), `command`, `webhook` or `ldap`; each needs its variables below. See [Passwords](./passwords.md). |
 | `MAILBOX_ADMIN_URL` | — | For `link`: your mail server's password page. `{email}` is filled in with the person's address, and `{login}`, `{user}` and `{domain}` with their login, the part before the `@` and the part after, all URL-encoded. Environment only. |
 | `MAILBOX_ADMIN_COMMAND` | — | For `command`: run with each request as JSON on its standard input. Environment only. |
 | `MAILBOX_ADMIN_WEBHOOK` | — | For `webhook`: POSTed each request as JSON. Environment only. |

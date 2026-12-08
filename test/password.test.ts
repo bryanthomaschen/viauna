@@ -220,6 +220,50 @@ describe("who can change or reset a password here", () => {
     expect(await pw.canReset()).toBe(true);
   });
 
+  it("closes and reopens mailboxes only through a backend that says whether one is open, and does both", async () => {
+    const log = path.join(dir, `log-${Math.random().toString(36).slice(2)}.jsonl`);
+    const cmd = script(`
+      import fs from "node:fs";
+      let input = "";
+      process.stdin.on("data", (d) => (input += d)).on("end", () => {
+        fs.appendFileSync(${JSON.stringify(log)}, input);
+        const req = JSON.parse(input);
+        if (req.action === "capabilities") console.log(JSON.stringify({ actions: ["status", "close", "reopen", "frobnicate"] }));
+        const answers = { "gone@example.test": '{"exists":false}', "odd@example.test": '{"exists":true}', "ann@example.test": '{"exists":true,"open":false}' };
+        if (req.action === "status") console.log(answers[req.login]);
+      });
+    `);
+    const sentTo = () => fs.readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    const ann = { login: "ann@example.test", email: "ann@example.test" };
+    let pw = await loadWith({ MAILBOX_ADMIN: "command", MAILBOX_ADMIN_COMMAND: cmd });
+    expect(await pw.capabilities()).toEqual(new Set(["status", "close", "reopen"]));
+    expect(await pw.canClose()).toBe(true);
+    expect(await pw.canReset()).toBe(false);
+    expect(await pw.mailboxStatus(ann)).toEqual({ ok: true, status: { exists: true, open: false } });
+    expect(await pw.mailboxStatus({ login: "gone@example.test", email: "gone@example.test" })).toEqual({ ok: true, status: { exists: false, open: false } });
+    expect(await pw.mailboxStatus({ login: "odd@example.test", email: "odd@example.test" })).toEqual({ ok: false, error: expect.stringMatching(/couldn't be asked/) });
+    expect(await pw.setMailboxOpen({ ...ann, by: "admin@example.test" }, false)).toEqual({ ok: true });
+    expect(await pw.setMailboxOpen({ ...ann, by: "admin@example.test" }, true)).toEqual({ ok: true });
+    expect(sentTo().slice(-2)).toEqual([
+      { action: "close", ...ann, by: "admin@example.test" },
+      { action: "reopen", ...ann, by: "admin@example.test" },
+    ]);
+
+    // Two of the three: not offered, and nothing is sent.
+    const two = recorder(["status", "close"]);
+    pw = await loadWith({ MAILBOX_ADMIN: "command", MAILBOX_ADMIN_COMMAND: two.cmd });
+    expect(await pw.canClose()).toBe(false);
+    expect(await pw.setMailboxOpen({ ...ann, by: "admin@example.test" }, false)).toEqual({ ok: false, error: "Mailboxes can't be closed here." });
+    expect(two.requests()).toEqual([{ action: "capabilities" }]);
+
+    // Never over LDAP, or to a command set up under its 0.6 name.
+    pw = await loadWith({ MAILBOX_ADMIN: "ldap", MAILBOX_ADMIN_LDAP_URL: "ldaps://ldap.example.test", MAILBOX_ADMIN_LDAP_USER_DN: "uid={user},dc=example,dc=test" });
+    expect(await pw.canClose()).toBe(false);
+    expect(await pw.mailboxStatus(ann)).toBeNull();
+    pw = await loadWith({ PASSWORD_CHANGE: "command", PASSWORD_CHANGE_COMMAND: cmd });
+    expect(await pw.canClose()).toBe(false);
+  });
+
   it("never sends a reset to a command set up under its 0.6 name, or asks it anything", async () => {
     const old = recorder(["changePassword", "setPassword"]);
     const pw = await loadWith({ PASSWORD_CHANGE: "command", PASSWORD_CHANGE_COMMAND: old.cmd });
@@ -237,14 +281,14 @@ describe("who can change or reset a password here", () => {
       req.on("data", (d) => (body += d)).on("end", () => {
         seen.push(body);
         const { action } = JSON.parse(body);
-        if (action === "capabilities") res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ actions: ["changePassword", "setPassword", "close"] }));
+        if (action === "capabilities") res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ actions: ["changePassword", "setPassword", "createAppPassword"] }));
         else res.writeHead(204).end();
       });
     });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
     try {
       const pw = await loadWith({ MAILBOX_ADMIN: "webhook", MAILBOX_ADMIN_WEBHOOK: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`, MAILBOX_ADMIN_WEBHOOK_SECRET: "s3cret" });
-      // Actions it doesn't know yet (close) are ignored.
+      // Actions it doesn't know yet (createAppPassword) are ignored.
       expect([...(await pw.capabilities())]).toEqual(["changePassword", "setPassword"]);
       expect(await pw.runPasswordReset({ ...reset, reason: "admin", by: "boss@example.test" })).toEqual({ ok: true });
       expect(seen.map((b) => JSON.parse(b).action)).toEqual(["capabilities", "setPassword"]);

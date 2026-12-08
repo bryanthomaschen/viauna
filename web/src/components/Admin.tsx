@@ -14,7 +14,7 @@ import { useLiveUpdates } from "../lib/live";
 import { longDate } from "../lib/format";
 import { navigate } from "../lib/router";
 import { toast } from "../lib/store";
-import type { AdminData, AdminSetting, Link, ServerFacts, SessionAccount, SettingValue } from "../lib/types";
+import type { AdminData, AdminSetting, Link, MailboxInfo, ServerFacts, SessionAccount, SettingValue } from "../lib/types";
 import { Dialogs, IconButton, Toasts } from "./common";
 
 type Save = (patch: Record<string, SettingValue | null>) => Promise<boolean>;
@@ -166,6 +166,110 @@ function ResetLink({ account, data }: { account: number; data: AdminData }) {
   );
 }
 
+/**
+ * Closing a mailbox nobody uses any more, and reopening it (server/mailboxes.ts): the mail
+ * server refuses its new mail and its sign-ins, and keeps its mail.
+ */
+function CloseMailbox({ account, data }: { account: number; data: AdminData }) {
+  const client = useQueryClient();
+  const [address, setAddress] = useState("");
+  const [found, setFound] = useState<MailboxInfo | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!data.closes) {
+    return (
+      <div className="setting" style={{ gridTemplateColumns: "1fr" }}>
+        <p className="setting-note" style={{ margin: 0 }}>
+          Closing a mailbox needs a command or webhook that can: see Closing mailboxes in the docs.
+        </p>
+      </div>
+    );
+  }
+  const lookUp = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      setFound(await api.mailbox(account, address));
+    } catch (err) {
+      setFound(null);
+      toast((err as Error).message, { error: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const setOpen = async (email: string, open: boolean) => {
+    const r = await api.setMailboxOpen(account, email, open);
+    setFound(r.mailbox);
+    client.setQueryData<AdminData>(["admin", account], (d) => d && { ...d, changes: r.changes });
+    toast(open ? `${email} is open again.` : `${email} is closed.`);
+  };
+  const close = (email: string) =>
+    ui.set((s) => ({
+      ...s,
+      confirm: {
+        title: `Close ${email}?`,
+        body:
+          "New mail to it will be refused, and the sender told. Nobody can sign in to it, here or in a mail app, and every browser signed in to it is signed out now. Its mail is kept, and you can reopen it at any time.",
+        action: "Close mailbox",
+        run: () => setOpen(email, false),
+      },
+    }));
+  const reopen = async (email: string) => {
+    setBusy(true);
+    try {
+      await setOpen(email, true);
+    } catch (err) {
+      toast((err as Error).message, { error: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="setting">
+      <div className="name">
+        Close or reopen
+        <small>For a mailbox nobody uses any more. Its mail is kept, but new mail to it is refused and nobody can sign in to it. Reopening undoes that.</small>
+      </div>
+      <div className="options reset-link">
+        <form className="identity-act" onSubmit={(e) => void lookUp(e)}>
+          <input
+            className="text-input"
+            type="email"
+            aria-label="Mailbox to close or reopen"
+            placeholder="ann@example.com"
+            value={address}
+            onChange={(e) => {
+              setAddress(e.target.value);
+              setFound(null);
+            }}
+          />
+          <button type="submit" className="btn btn-outline" disabled={busy || !address.trim()}>Look up</button>
+        </form>
+        {found && (
+          <div className="reset-link-made" role="status">
+            {!found.exists ? (
+              <div>There's no mailbox <b>{found.email}</b> on the mail server.</div>
+            ) : found.open ? (
+              <div className="identity-act">
+                <span><b>{found.email}</b> is open.</span>
+                {found.yours ? (
+                  <small>It's the mailbox you're signed in with, so you can't close it here.</small>
+                ) : (
+                  <button type="button" className="btn btn-outline" disabled={busy} onClick={() => close(found.email)}>Close mailbox</button>
+                )}
+              </div>
+            ) : (
+              <div className="identity-act">
+                <span><b>{found.email}</b> is closed: its mail is kept, new mail is refused, and nobody can sign in.</span>
+                <button type="button" className="btn btn-outline" disabled={busy} onClick={() => void reopen(found.email)}>Reopen mailbox</button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function AdminSettings({ account, data }: { account: number; data: AdminData }) {
   const save = useSave(account);
   const sections = [...new Set(data.settings.map((s) => s.section))];
@@ -180,8 +284,9 @@ function AdminSettings({ account, data }: { account: number; data: AdminData }) 
         </section>
       ))}
       <section>
-        <h2>Reset a password</h2>
+        <h2>Mailboxes</h2>
         <ResetLink account={account} data={data} />
+        <CloseMailbox account={account} data={data} />
       </section>
       <section>
         <h2>This server</h2>

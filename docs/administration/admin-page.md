@@ -76,13 +76,22 @@ What the page can change:
 | Forgot password? with a recovery address, with backup codes | `PASSWORD_RECOVERY_EMAIL`, `PASSWORD_RECOVERY_CODES` | Each way in, on or off. Turned off, what people set up is kept but not used. See [Getting back in](../how-it-works/recovery.md). |
 | Refuse breached passwords | `PASSWORD_BREACH_CHECK` | See [Breached passwords](../how-it-works/recovery.md#breached-passwords). |
 
-### Reset a password
+### Mailboxes
 
-For someone locked out with no recovery set up: enter their mailbox's address and choose
-**Make a link**. The link works once, for 24 hours. Hand it over yourself, in person, by
-phone or in a chat, not by email to the mailbox they can't open; they choose their own
-password, which you never see. Making one is recorded in Recent changes. It needs a
-backend that can reset passwords (see [Passwords](../self-hosting/passwords.md)).
+**Reset link**, for someone locked out with no recovery set up: enter their mailbox's
+address and choose **Make a link**. The link works once, for 24 hours. Hand it over
+yourself, in person, by phone or in a chat, not by email to the mailbox they can't open;
+they choose their own password, which you never see. Making one is recorded in Recent
+changes. It needs a backend that can reset passwords (see
+[Passwords](../self-hosting/passwords.md)).
+
+**Close or reopen**, for a mailbox nobody uses any more: enter its address and choose
+**Look up** to see whether it's open, then **Close mailbox**, and confirm. From then on the
+mail server refuses new mail to it (the sender is told) and refuses its sign-ins, here and
+in mail apps; its mail is kept. Every browser signed in to it is signed out. **Reopen
+mailbox** undoes it, and its owner signs in again. Both are recorded in Recent changes.
+You can't close the mailbox you're signed in with. It needs a backend that can close
+mailboxes (see [Closing mailboxes](../self-hosting/passwords.md#closing-mailboxes)).
 
 ### What the page can never change
 

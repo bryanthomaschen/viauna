@@ -1,6 +1,7 @@
-// Changing and resetting mailbox passwords. Viauna keeps no passwords of its own, so it
-// hands each request to whatever the operator chose with MAILBOX_ADMIN (PASSWORD_CHANGE
-// before 0.7; see design/mailbox-administration.md):
+// Changing and resetting mailbox passwords, and closing and reopening mailboxes. Viauna
+// keeps no passwords of its own, and no record of which mailboxes are closed, so it hands
+// each request to whatever the operator chose with MAILBOX_ADMIN (PASSWORD_CHANGE before
+// 0.7; see design/mailbox-administration.md):
 //
 //   link     the mail server's own page (MAILBOX_ADMIN_URL); Viauna only links to it, so
 //            it changes passwords and never resets one
@@ -13,9 +14,10 @@
 //            as the service account and names the user's entry
 //
 // Every request to a command or webhook says what it's for in `action`: "changePassword",
-// "setPassword" (a reset: no current password) or "capabilities" (which of those it
-// does). One set up under its 0.6 name (PASSWORD_CHANGE_*) was written for changes only,
-// so it's never sent anything else.
+// "setPassword" (a reset: no current password), "status", "close" and "reopen" (whether
+// a mailbox is open, and closing or reopening it: only a command or webhook), or
+// "capabilities" (which of those it does). One set up under its 0.6 name
+// (PASSWORD_CHANGE_*) was written for changes only, so it's never sent anything else.
 //
 // The admin page can choose among these, but where each goes is set only in the
 // environment: a page that could change them could send everyone to a page or a
@@ -31,7 +33,8 @@ import { log } from "./log.ts";
 export type PasswordChange = { method: "link"; url: string } | { method: "form" };
 
 /** What a backend can be asked to do with a mailbox. */
-export type MailboxAction = "changePassword" | "setPassword";
+export const MAILBOX_ACTIONS = ["changePassword", "setPassword", "status", "close", "reopen"] as const;
+export type MailboxAction = (typeof MAILBOX_ACTIONS)[number];
 
 /** A change: the person gave their current password, which Viauna has checked. */
 export interface PasswordRequest {
@@ -50,14 +53,39 @@ export interface ResetRequest {
   by: string;
 }
 
-export type AdminRequest = ({ action: "changePassword" } & PasswordRequest) | ({ action: "setPassword" } & ResetRequest) | { action: "capabilities" };
+/** A mailbox, for status, close and reopen (which also send `by`, the admin's login). */
+export interface MailboxRequest {
+  login: string;
+  email: string;
+}
+
+export type AdminRequest =
+  | ({ action: "changePassword" } & PasswordRequest)
+  | ({ action: "setPassword" } & ResetRequest)
+  | ({ action: "status" } & MailboxRequest)
+  | ({ action: "close" | "reopen"; by: string } & MailboxRequest)
+  | { action: "capabilities" };
 
 export type PasswordResult = { ok: true } | { ok: false; error: string };
+
+/** What a backend says of a mailbox: whether the mail server has it, and if so whether it's open. */
+export interface MailboxStatus {
+  exists: boolean;
+  open: boolean;
+}
 
 /** A command's or webhook's answer: what it printed or returned, or why it failed. */
 export type AdminAnswer = { ok: true; output: string } | { ok: false; error: string };
 
-const FAILED = "Your password couldn't be changed. Try again later, or ask whoever runs this server.";
+/** What the person sees when a backend fails without saying why. */
+const FAILED: Record<AdminRequest["action"], string> = {
+  changePassword: "Your password couldn't be changed. Try again later, or ask whoever runs this server.",
+  setPassword: "Your password couldn't be changed. Try again later, or ask whoever runs this server.",
+  status: "The mail server couldn't be asked about that mailbox. Try again in a few minutes.",
+  close: "The mailbox couldn't be closed. Try again in a few minutes.",
+  reopen: "The mailbox couldn't be reopened. Try again in a few minutes.",
+  capabilities: "The mail server's backend didn't answer.",
+};
 const COMMAND_MS = 30_000;
 const WEBHOOK_MS = 15_000;
 
@@ -78,6 +106,16 @@ export async function passwordChangeFor(account: AccountInfo): Promise<PasswordC
 /** Whether a forgotten password can be reset here: by recovery, or an admin's link. */
 export async function canReset(): Promise<boolean> {
   return (await capabilities()).has("setPassword");
+}
+
+/**
+ * Whether the admin page can close and reopen mailboxes: the backend says whether one is
+ * open, closes it and reopens it. A command or webhook only: a directory has no standard
+ * way to say a mailbox is closed, and closing must refuse its mail as well as its sign-ins.
+ */
+export async function canClose(): Promise<boolean> {
+  const can = await capabilities();
+  return can.has("status") && can.has("close") && can.has("reopen");
 }
 
 /** A short reason from the command or webhook, if it gave one, for showing to the person. */
@@ -116,18 +154,18 @@ export function runAdminCommand(command: string, request: AdminRequest, timeoutM
         child.kill("SIGKILL");
       }
       log.warn("mailbox admin command timed out", { action: request.action, after: timeoutMs });
-      finish({ ok: false, error: FAILED });
+      finish({ ok: false, error: FAILED[request.action] });
     }, timeoutMs);
     child.stdout.on("data", (d) => (stdout = (stdout + d).slice(-4000)));
     child.stderr.on("data", (d) => (stderr = (stderr + d).slice(-4000)));
     child.on("error", (err) => {
       log.warn("mailbox admin command couldn't start", { error: err.message });
-      finish({ ok: false, error: FAILED });
+      finish({ ok: false, error: FAILED[request.action] });
     });
     child.on("close", (code) => {
       if (code === 0) return finish({ ok: true, output: stdout });
       if (!settled) log.warn("mailbox admin command failed", { action: request.action, exit: code, stderr: stderr.trim().slice(-1000) || undefined });
-      finish({ ok: false, error: reason(stdout) ?? FAILED });
+      finish({ ok: false, error: reason(stdout) ?? FAILED[request.action] });
     });
     child.stdin.on("error", () => {}); // a command that exits without reading its input
     child.stdin.end(JSON.stringify(request) + "\n");
@@ -163,7 +201,7 @@ export async function callAdminWebhook(url: string, secret: string, request: Adm
     });
   } catch (err) {
     log.warn("mailbox admin webhook unreachable", { action: request.action, error: (err as Error).message });
-    return { ok: false, error: FAILED };
+    return { ok: false, error: FAILED[request.action] };
   }
   const text = await res.text().catch(() => "");
   if (res.ok) return { ok: true, output: text };
@@ -175,7 +213,7 @@ export async function callAdminWebhook(url: string, secret: string, request: Adm
     message = null;
   }
   log.warn("mailbox admin webhook refused", { action: request.action, status: res.status });
-  return { ok: false, error: message ?? FAILED };
+  return { ok: false, error: message ?? FAILED[request.action] };
 }
 
 // ------------------------------------------------------------ capabilities
@@ -219,7 +257,7 @@ async function asked(key: string, ask: () => Promise<AdminAnswer>): Promise<Set<
       if (a.ok) {
         try {
           const parsed = JSON.parse(a.output) as { actions?: unknown };
-          if (Array.isArray(parsed?.actions)) actions = parsed.actions.filter((x): x is MailboxAction => x === "changePassword" || x === "setPassword");
+          if (Array.isArray(parsed?.actions)) actions = parsed.actions.filter((x): x is MailboxAction => (MAILBOX_ACTIONS as readonly unknown[]).includes(x));
         } catch {
           actions = null;
         }
@@ -313,17 +351,17 @@ async function findDn(client: Client, target: LdapTarget, login: string): Promis
   });
   if (searchEntries.length !== 1) {
     log.warn("mailbox admin: the directory search didn't find exactly one entry", { found: searchEntries.length });
-    return { error: searchEntries.length ? FAILED : "Your account wasn't found in the directory." };
+    return { error: searchEntries.length ? FAILED.changePassword : "Your account wasn't found in the directory." };
   }
   return { dn: searchEntries[0].dn };
 }
 
 function ldapError(err: unknown, what: string): PasswordResult {
   if (err instanceof ConstraintViolationError || err instanceof UnwillingToPerformError) {
-    return { ok: false, error: reason(`The directory refused the new password: ${(err as Error).message}`) ?? FAILED };
+    return { ok: false, error: reason(`The directory refused the new password: ${(err as Error).message}`) ?? FAILED.changePassword };
   }
   log.warn(`${what} over LDAP failed`, { error: (err as Error).message, code: (err as { code?: unknown }).code });
-  return { ok: false, error: FAILED };
+  return { ok: false, error: FAILED.changePassword };
 }
 
 /**
@@ -370,32 +408,61 @@ export async function resetViaLdap(target: LdapTarget, request: ResetRequest, ti
 
 // ------------------------------------------------------------ running them
 
-const unavailable = (what: string): PasswordResult => ({ ok: false, error: `${what} aren't available here.` });
+const unavailable = (error: string): PasswordResult => ({ ok: false, error });
 
 function settle(answer: AdminAnswer): PasswordResult {
   return answer.ok ? { ok: true } : { ok: false, error: answer.error };
 }
 
-export async function runPasswordChange(request: PasswordRequest): Promise<PasswordResult> {
+/** The request, to the command or webhook set up; null if it's neither. */
+async function toScript(request: AdminRequest): Promise<AdminAnswer | null> {
   const method = setting("mailboxAdmin");
-  const asked = { action: "changePassword" as const, ...request };
-  if (method === "command" && config.mailboxAdminCommand) return settle(await runAdminCommand(config.mailboxAdminCommand, asked));
+  if (method === "command" && config.mailboxAdminCommand) return runAdminCommand(config.mailboxAdminCommand, request);
   if (method === "webhook" && config.mailboxAdminWebhook && config.mailboxAdminWebhookSecret) {
-    return settle(await callAdminWebhook(config.mailboxAdminWebhook, config.mailboxAdminWebhookSecret, asked));
+    return callAdminWebhook(config.mailboxAdminWebhook, config.mailboxAdminWebhookSecret, request);
   }
-  if (method === "ldap" && config.mailboxAdminLdap) return changeViaLdap(config.mailboxAdminLdap, request);
-  return unavailable("Password changes");
+  return null;
+}
+
+export async function runPasswordChange(request: PasswordRequest): Promise<PasswordResult> {
+  const answer = await toScript({ action: "changePassword", ...request });
+  if (answer) return settle(answer);
+  if (setting("mailboxAdmin") === "ldap" && config.mailboxAdminLdap) return changeViaLdap(config.mailboxAdminLdap, request);
+  return unavailable("Password changes aren't available here.");
 }
 
 /** Sets a new password with no current one: a recovery, or an admin's reset link. */
 export async function runPasswordReset(request: ResetRequest): Promise<PasswordResult> {
-  if (!(await canReset())) return unavailable("Password resets");
-  const method = setting("mailboxAdmin");
-  const asked = { action: "setPassword" as const, ...request };
-  if (method === "command" && config.mailboxAdminCommand) return settle(await runAdminCommand(config.mailboxAdminCommand, asked));
-  if (method === "webhook" && config.mailboxAdminWebhook && config.mailboxAdminWebhookSecret) {
-    return settle(await callAdminWebhook(config.mailboxAdminWebhook, config.mailboxAdminWebhookSecret, asked));
+  if (!(await canReset())) return unavailable("Password resets aren't available here.");
+  const answer = await toScript({ action: "setPassword", ...request });
+  if (answer) return settle(answer);
+  if (setting("mailboxAdmin") === "ldap" && config.mailboxAdminLdap) return resetViaLdap(config.mailboxAdminLdap, request);
+  return unavailable("Password resets aren't available here.");
+}
+
+/**
+ * Whether the mail server has the mailbox, and whether it's open; null where the backend
+ * can't say. Its answer is `{"exists": true, "open": false}`, or `{"exists": false}`.
+ */
+export async function mailboxStatus(request: MailboxRequest): Promise<{ ok: true; status: MailboxStatus } | { ok: false; error: string } | null> {
+  if (!(await capabilities()).has("status")) return null;
+  const answer = await toScript({ action: "status", login: request.login, email: request.email });
+  if (!answer) return null;
+  if (!answer.ok) return answer;
+  try {
+    const parsed = JSON.parse(answer.output) as { exists?: unknown; open?: unknown };
+    if (parsed?.exists === false) return { ok: true, status: { exists: false, open: false } };
+    if (parsed?.exists === true && typeof parsed.open === "boolean") return { ok: true, status: { exists: true, open: parsed.open } };
+  } catch {
+    // below
   }
-  if (method === "ldap" && config.mailboxAdminLdap) return resetViaLdap(config.mailboxAdminLdap, request);
-  return unavailable("Password resets");
+  log.warn("mailbox admin: a status answer that isn't {\"exists\": …, \"open\": …}", { output: answer.output.trim().slice(0, 200) });
+  return { ok: false, error: FAILED.status };
+}
+
+/** Closes or reopens the mailbox on the mail server. */
+export async function setMailboxOpen(request: MailboxRequest & { by: string }, open: boolean): Promise<PasswordResult> {
+  if (!(await canClose())) return unavailable("Mailboxes can't be closed here.");
+  const answer = await toScript({ action: open ? "reopen" : "close", login: request.login, email: request.email, by: request.by });
+  return answer ? settle(answer) : unavailable("Mailboxes can't be closed here.");
 }

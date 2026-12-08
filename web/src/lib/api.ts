@@ -24,6 +24,7 @@ import type {
   FiltersState,
   Vacation,
   Conversation,
+  MailboxInfo,
   MailboxesResponse,
   MessageRef,
   PasswordChange,
@@ -234,6 +235,9 @@ export const api = {
   admin: (a: number) => request<AdminData>("GET", `/api/admin/${a}`),
   resetLink: (a: number, address: string) =>
     request<{ path: string; email: string; expiresAt: number; changes: AdminChange[] }>("POST", `/api/admin/${a}/reset-link`, { address }),
+  mailbox: (a: number, address: string) => request<MailboxInfo>("GET", `/api/admin/${a}/mailbox?address=${encodeURIComponent(address)}`),
+  setMailboxOpen: (a: number, address: string, open: boolean) =>
+    request<{ mailbox: MailboxInfo; changes: AdminChange[] }>("POST", `/api/admin/${a}/mailbox/${open ? "reopen" : "close"}`, { address }),
   // Recovery, set up while signed in.
   recovery: (a: number) => request<RecoveryStatus>("GET", `${u(a)}/recovery`),
   setRecoveryAddress: (a: number, address: string, password: string) => request<RecoveryStatus>("PUT", `${u(a)}/recovery/address`, { address, password }),

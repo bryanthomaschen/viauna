@@ -6,6 +6,8 @@ here has a date. What's already out is in the
 
 ## 0.8: Teams and devices
 
+- **Closing a mailbox** nobody uses any more, from the admin page: the mail server refuses
+  its new mail and its sign-ins and keeps its mail, until an admin reopens it.
 - **Shared calendars**, with what each person may do: see only when you're busy, see the
   details, or edit. Nobody sees your calendar, not even when you're busy, until you share
   it with them, so a server open to anyone, such as a free email service, shows no one's

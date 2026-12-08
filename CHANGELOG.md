@@ -9,6 +9,21 @@ its notes before moving to it. A patch release (0.2.0 to 0.2.1) only fixes thing
 
 ## Unreleased
 
+### Closing mailboxes
+
+- **Close a mailbox** nobody uses any more, and reopen it later, from the admin page
+  (Mailboxes > Close or reopen). The mail server refuses new mail to it, telling the
+  sender, and refuses its sign-ins; its mail is kept. Viauna signs it out of every browser,
+  voids reset links waiting for it and stops its notifications, and records it in Recent
+  changes. Needs a command or webhook that answers the new `status`, `close` and `reopen`
+  requests, and refuses mail as well as sign-ins; see
+  [Closing mailboxes](https://bryanthomaschen.github.io/viauna/self-hosting/passwords#closing-mailboxes),
+  and for Mailu, how to make its Postfix refuse the mail.
+- **No reset link for a closed mailbox**, or for one the mail server doesn't have, where
+  the backend answers `status`; and a reset of one closed since its link was made is
+  refused.
+- The admin page's **Reset a password** section is now **Mailboxes**, with both.
+
 ## 0.7.0 - 2026-12-08
 
 A way back in for anyone who forgets their password: a recovery address or backup codes

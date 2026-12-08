@@ -462,6 +462,17 @@ export interface AdminData {
   server: ServerFacts;
   /** Reset links can be made: the backend can set a password without the current one. */
   resets: boolean;
+  /** Mailboxes can be closed and reopened: the backend says whether one is open, and does both. */
+  closes: boolean;
+}
+
+/** A mailbox an admin looked up: whether the mail server has it, and whether it's open. */
+export interface MailboxInfo {
+  email: string;
+  exists: boolean;
+  open: boolean;
+  /** The admin's own, which they can't close from the admin page. */
+  yours: boolean;
 }
 
 // ---------------------------------------------------------------- calendar

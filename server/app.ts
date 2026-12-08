@@ -91,7 +91,8 @@ import { LabelError, createLabel, deleteLabel, listLabels, updateLabel } from ".
 import { attachmentList, editorHtml, render } from "./mail/render.ts";
 import { parseQuery, searchThreads } from "./mail/search.ts";
 import { type View, conversation, listThreads, parseView } from "./mail/views.ts";
-import { canReset, passwordChangeFor } from "./password.ts";
+import { lookUpMailbox, setOpen } from "./mailboxes.ts";
+import { canClose, canReset, passwordChangeFor } from "./password.ts";
 import {
   RecoveryError,
   confirmRecoveryAddress,
@@ -1141,6 +1142,8 @@ export function createApp() {
       server: serverFacts(),
       // Reset links can be made: the backend can set a password without the current one.
       resets: await canReset(),
+      // Mailboxes can be closed and reopened: the backend says whether one is open, and does both.
+      closes: await canClose(),
     }),
   );
 
@@ -1148,6 +1151,10 @@ export function createApp() {
     const link = await createResetLink(c.get("sa").account, await c.req.json().catch(() => ({})));
     return c.json({ ...link, changes: await recentChanges() });
   });
+
+  admin.get("/mailbox", async (c) => c.json(await lookUpMailbox(c.get("sa").account, { address: c.req.query("address") })));
+  admin.post("/mailbox/close", async (c) => c.json(await setOpen(c.get("sa").account, await c.req.json().catch(() => ({})), false)));
+  admin.post("/mailbox/reopen", async (c) => c.json(await setOpen(c.get("sa").account, await c.req.json().catch(() => ({})), true)));
 
   admin.put("/settings", async (c) => {
     const body = await c.req.json().catch(() => null);

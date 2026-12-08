@@ -2,20 +2,22 @@
 
 > [!NOTE]
 > Password changes need Viauna 0.3 or newer; resets, and the name `MAILBOX_ADMIN`, need
-> 0.7. Before 0.7 it was `PASSWORD_CHANGE`, which still works until 1.0.
+> 0.7; closing mailboxes needs 0.8. Before 0.7 it was `PASSWORD_CHANGE`, which still works
+> until 1.0.
 
 Viauna keeps no passwords of its own: a mailbox's password belongs to your mail server.
-So changing it from Viauna (Settings > Accounts > Change password), or resetting a
-forgotten one, is handed to whatever you choose with `MAILBOX_ADMIN`, from the
-[admin page](../administration/admin-page.md) or the environment:
+So changing it from Viauna (Settings > Accounts > Change password), resetting a forgotten
+one, or closing a mailbox from the admin page, is handed to whatever you choose with
+`MAILBOX_ADMIN`, from the [admin page](../administration/admin-page.md) or the
+environment:
 
-| `MAILBOX_ADMIN` | Changing a password | Resetting a forgotten one | You set |
-|---|---|---|---|
-| `off` (the default) | Not offered | Not offered | |
-| `link` | A button to your mail server's own page | Not offered | `MAILBOX_ADMIN_URL` |
-| `command` | A form; Viauna runs your command | If your command says it can | `MAILBOX_ADMIN_COMMAND` |
-| `webhook` | A form; Viauna calls your webhook | If your webhook says it can | `MAILBOX_ADMIN_WEBHOOK`, `MAILBOX_ADMIN_WEBHOOK_SECRET` |
-| `ldap` | A form; Viauna changes it in your directory | With `MAILBOX_ADMIN_LDAP_RESET` | `MAILBOX_ADMIN_LDAP_URL`, and how to find the person |
+| `MAILBOX_ADMIN` | Changing a password | Resetting a forgotten one | Closing a mailbox | You set |
+|---|---|---|---|---|
+| `off` (the default) | Not offered | Not offered | Not offered | |
+| `link` | A button to your mail server's own page | Not offered | Not offered | `MAILBOX_ADMIN_URL` |
+| `command` | A form; Viauna runs your command | If your command says it can | If your command says it can | `MAILBOX_ADMIN_COMMAND` |
+| `webhook` | A form; Viauna calls your webhook | If your webhook says it can | If your webhook says it can | `MAILBOX_ADMIN_WEBHOOK`, `MAILBOX_ADMIN_WEBHOOK_SECRET` |
+| `ldap` | A form; Viauna changes it in your directory | With `MAILBOX_ADMIN_LDAP_RESET` | Not offered | `MAILBOX_ADMIN_LDAP_URL`, and how to find the person |
 
 Only mailboxes on your own mail server (`IMAP_HOST`) see either, never one on a server
 someone typed in at sign-in.
@@ -97,6 +99,26 @@ reset link), and `by` is `"recovery"` or that admin's login.
 }
 ```
 
+**`status`**, **`close`** and **`reopen`**: whether a mailbox is open, and closing or
+reopening it, from the admin page; `by` is the admin's login. See
+[Closing mailboxes](#closing-mailboxes) for what closing must do.
+
+```json
+{ "action": "status", "login": "ann@example.com", "email": "ann@example.com" }
+```
+
+```json
+{ "exists": true, "open": false }
+```
+
+Answer `{"exists": false}` for an address your mail server has no mailbox for.
+
+```json
+{ "action": "close", "login": "ann@example.com", "email": "ann@example.com", "by": "admin@example.com" }
+```
+
+`reopen` looks the same. They're done when your script says so, as for a password.
+
 **`capabilities`**: which of those your script does. Viauna asks when it starts and then
 hourly, and offers only what the answer lists:
 
@@ -105,7 +127,7 @@ hourly, and offers only what the answer lists:
 ```
 
 ```json
-{ "actions": ["changePassword", "setPassword"] }
+{ "actions": ["changePassword", "setPassword", "status", "close", "reopen"] }
 ```
 
 `login` is what the mail server checked at sign-in; `email` is the address shown in
@@ -297,7 +319,37 @@ An admin can make a **reset link** on the admin page, for a mailbox with no reco
 up, or one that has never signed in to Viauna. It works once, for 24 hours; the person
 opens it and chooses their own password, and your backend gets `setPassword` with
 `reason: "admin"` and `by` set to the admin's login. See
-[The admin page](../administration/admin-page.md#reset-a-password).
+[The admin page](../administration/admin-page.md#mailboxes).
+
+## Closing mailboxes
+
+An admin can **close** a mailbox nobody uses any more, and reopen it later, from the
+[admin page](../administration/admin-page.md#mailboxes). Viauna offers it once your
+command or webhook lists `status`, `close` and `reopen` in its capabilities; never over
+LDAP, which has no standard way to say a mailbox is closed.
+
+Your backend does the closing, and must do both of these, or not offer it:
+
+- **Refuse new mail** to the mailbox while the sender is still connected (at `RCPT TO`,
+  with `550 5.2.1`), so the sender's own server tells them and yours never sends a bounce.
+  Refuse mail to addresses that lead only to it, such as aliases, too.
+- **Refuse its sign-ins**, in Viauna and in mail apps.
+
+Its mail stays where it is, ready for reopening. On many servers, turning a user off only
+does the second: mail keeps arriving in a mailbox nobody can read.
+[Mailu](./mailu.md#closing-mailboxes) is one.
+
+Viauna keeps no list of closed mailboxes: the admin page asks `status` each time, so one
+closed or reopened on the mail server itself shows as it is. When a close succeeds, Viauna
+also signs the mailbox out of every browser, voids reset links and recoveries waiting for
+it, and stops its browser notifications; reopening brings none of those back, and its
+owner signs in again. While a mailbox is closed, Viauna makes no reset link for it and
+resets no password. Closing and reopening are recorded in Recent changes. An admin can't
+close the mailbox they're signed in with.
+
+Someone whose mailbox is closed sees what anyone does when the mail server refuses a
+password: Viauna doesn't say the mailbox is closed, so the sign-in page tells strangers
+nothing about it.
 
 ## Breached passwords
 

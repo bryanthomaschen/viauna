@@ -23,13 +23,13 @@ import { verifyLogin } from "./imap/connection.ts";
 import { stopRuntime } from "./imap/pool.ts";
 import type { AccountInfo } from "./imap/runtime.ts";
 import { log } from "./log.ts";
-import { canReset, runPasswordReset } from "./password.ts";
+import { canReset, mailboxStatus, runPasswordReset } from "./password.ts";
 import { sendAsSender } from "./sender.ts";
 import { state } from "./state/db.ts";
 
 export class RecoveryError extends Error {
-  status: 400 | 404 | 410 | 429 | 502;
-  constructor(message: string, status: 400 | 404 | 410 | 429 | 502 = 400) {
+  status: 400 | 403 | 404 | 410 | 429 | 502;
+  constructor(message: string, status: 400 | 403 | 404 | 410 | 429 | 502 = 400) {
     super(message);
     this.status = status;
   }
@@ -55,6 +55,7 @@ const MINUTE = 60_000;
 const ADDRESS = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/;
 const WRONG_CODE = "That code isn't right, or it has expired.";
 const LINK_GONE = "This reset has expired or was already used. Start again.";
+const CLOSED_NO_RESET = "This mailbox is closed, so its password can't be reset. Ask whoever runs this mail server.";
 
 /** HMAC-SHA256 with the server secret, under a label that says what it's for. */
 const keyed = (...parts: (string | number)[]) => crypto.createHmac("sha256", getServerSecret()).update(`viauna:${parts.join(":")}`).digest("hex");
@@ -439,11 +440,16 @@ export async function resetTokenInfo(token: unknown): Promise<{ email: string; r
   return { email: row.email, reason: row.reason, expiresAt: row.expires_at };
 }
 
-/** Signs the mailbox out of every session, and stops its sync, which used the old password. */
-async function signOutEverywhere(login: string): Promise<number> {
-  if (!config.imap) return 0;
+/** The ids of a login's accounts here: on this server's own mail server. */
+export async function ownAccountIds(login: string): Promise<number[]> {
+  if (!config.imap) return [];
   const imapHash = sha256(endpointKey(config.imap));
-  const ids = (await state().selectFrom("accounts").select("id").where("login", "=", login).where("imap_hash", "=", imapHash).execute()).map((r) => r.id);
+  return (await state().selectFrom("accounts").select("id").where("login", "=", login).where("imap_hash", "=", imapHash).execute()).map((r) => r.id);
+}
+
+/** Signs the mailbox out of every session, and stops its sync, which used the old password. */
+export async function signOutEverywhere(login: string): Promise<number> {
+  const ids = await ownAccountIds(login);
   if (!ids.length) return 0;
   const signedOut = await state().transaction().execute(async (trx) => {
     const sessions = [...new Set((await trx.selectFrom("session_accounts").select("session_id").where("account_id", "in", ids).execute()).map((r) => r.session_id))];
@@ -471,6 +477,9 @@ export async function finishReset(input: { token?: unknown; password?: unknown }
   if (password.length < MIN_PASSWORD) throw new RecoveryError(`Use at least ${MIN_PASSWORD} characters.`);
   const problem = await newPasswordProblem(password);
   if (problem) throw new RecoveryError(problem);
+  // Closed on the mail server since: a new password would open nothing.
+  const status = await mailboxStatus({ login: row.login, email: row.email });
+  if (status?.ok && status.status.exists && !status.status.open) throw new RecoveryError(CLOSED_NO_RESET, 403);
   const by = row.reason === "admin" ? row.created_by : "recovery";
   const result = await runPasswordReset({ login: row.login, email: row.email, newPassword: password, reason: row.reason === "admin" ? "admin" : "reset", by });
   if (!result.ok) throw new RecoveryError(result.error, 502);
@@ -508,19 +517,31 @@ export async function createResetLink(admin: AccountInfo, input: { address?: unk
   if (!(await canReset())) {
     throw new RecoveryError("Passwords can't be reset here: set MAILBOX_ADMIN to a command, webhook or directory that can.", 400);
   }
-  const address = cleanAddress(input.address);
+  const target = await adminTarget(input.address);
+  // Where the backend can say: no link for a mailbox the mail server lacks, or has closed.
+  const status = await mailboxStatus(target);
+  if (status?.ok && !status.status.exists) throw new RecoveryError(`There's no mailbox ${target.address} on the mail server.`);
+  if (status?.ok && !status.status.open) throw new RecoveryError(`${target.address} is closed. Reopen it first, below, then make the link.`);
+  const { token, expiresAt } = await issueToken({ login: target.login, email: target.email, reason: "admin", createdBy: admin.login, minutes: RECOVERY_LIMITS.adminLinkHours * 60 });
+  await state()
+    .insertInto("admin_log")
+    .values({ at: Date.now(), actor: admin.login, setting: "Password reset link", old_value: null, new_value: JSON.stringify(target.address) })
+    .execute();
+  log.info("reset link made", { by: admin.login });
+  return { path: `/reset#${token}`, email: target.email, expiresAt };
+}
+
+/**
+ * The mailbox an admin typed: the address, and the login and address the mail server and
+ * Viauna know it by (the same, for a mailbox that never signed in here).
+ */
+export async function adminTarget(input: unknown): Promise<{ address: string; login: string; email: string }> {
+  const address = cleanAddress(input);
   if (!ADDRESS.test(address) || address.length > 320) throw new RecoveryError("Enter the mailbox's address, such as ann@example.com.");
   const domain = address.split("@").pop()!;
   if (config.allowedDomains.length && !config.allowedDomains.includes(domain)) throw new RecoveryError("That address can't sign in here.");
   const account = await ownAccount(address);
-  const login = account?.login ?? address;
-  const { token, expiresAt } = await issueToken({ login, email: account?.email ?? address, reason: "admin", createdBy: admin.login, minutes: RECOVERY_LIMITS.adminLinkHours * 60 });
-  await state()
-    .insertInto("admin_log")
-    .values({ at: Date.now(), actor: admin.login, setting: "Password reset link", old_value: null, new_value: JSON.stringify(address) })
-    .execute();
-  log.info("reset link made", { by: admin.login });
-  return { path: `/reset#${token}`, email: account?.email ?? address, expiresAt };
+  return { address, login: account?.login ?? address, email: account?.email ?? address };
 }
 
 /** Tokens that can no longer be used are cleared away hourly, a day after they lapse. */

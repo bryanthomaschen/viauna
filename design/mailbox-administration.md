@@ -1,11 +1,12 @@
 # Mailbox administration (design)
 
 > [!NOTE]
-> Released in 0.7.0: changing and resetting passwords, recovery,
-> admin reset links and the breach check; see [Passwords](../docs/self-hosting/passwords.md)
-> and [Getting back in](../docs/how-it-works/recovery.md). Closing and reopening
-> mailboxes, and everything under "Later", is still a proposal. This folder isn't part of
-> the docs site.
+> Released in 0.7.0: changing and resetting passwords, recovery, admin reset links and
+> the breach check; see [Passwords](../docs/self-hosting/passwords.md) and
+> [Getting back in](../docs/how-it-works/recovery.md). Built for 0.8 (on `main`): closing
+> and reopening mailboxes, with `status`; see
+> [Closing mailboxes](../docs/self-hosting/passwords.md#closing-mailboxes). Everything
+> under "Later" is still a proposal. This folder isn't part of the docs site.
 
 Viauna can't act on a mailbox itself, only on what's in it. Resetting a forgotten
 password, or closing a mailbox someone has stopped using, happens on the mail server, in
@@ -73,9 +74,9 @@ applies, a webhook or a command for everything else, as the
 | `capabilities` | — | Answer `{"actions": [...]}`: those below that it supports | Viauna, at startup and then hourly, to offer only those | 0.7 |
 | `changePassword` | `login`, `email`, `currentPassword`, `newPassword` | Change it (Viauna has already checked the current one with the mail server) | Settings > Accounts | 0.7 (was `PASSWORD_CHANGE`) |
 | `setPassword` | `login`, `email`, `newPassword`, `reason`, `by` | Set the password **without** the current one, in effect before answering | Recovery (`reason: "reset"`); an admin's reset link (`"admin"`) | 0.7 |
-| `status` | `login` | Say whether the mailbox exists, and whether it's open | The admin page | Later |
-| `close` | `login` | Refuse new mail to the mailbox while the sender is still connected, and refuse its sign-ins. Keep its mail. | The admin page | Later |
-| `reopen` | `login` | Undo `close` | The admin page | Later |
+| `status` | `login`, `email` | Say whether the mailbox exists, and whether it's open | The admin page; no reset link for a closed mailbox | 0.8 |
+| `close` | `login`, `email`, `by` | Refuse new mail to the mailbox while the sender is still connected, and refuse its sign-ins. Keep its mail. | The admin page | 0.8 |
+| `reopen` | `login`, `email`, `by` | Undo `close` | The admin page | 0.8 |
 
 Every request:
 
@@ -212,12 +213,13 @@ these actions:
   Mailu's network: Mailu's admin serves the API whenever `API_TOKEN` is set, and `API=true`
   would only expose it on `front` too, so `API` stays false (built 2026-11-19; see
   [Running Viauna next to Mailu](../docs/self-hosting/mailu.md#a-webhook-for-resets));
-- later, `status`: `GET /api/v1/user/{email}`, and `close` and `reopen`: the same
-  `PATCH`, with `enabled` false or true.
+- `status`: `GET /api/v1/user/{email}`, and `close` and `reopen`: the same `PATCH`, with
+  `enabled` false or true (built 2026-12-08), refused for global admins and domain managers.
 
-Mailu's `enabled` only blocks sign-ins; mail to a disabled user is still delivered. So
-for `close` the adapter will also answer a Postfix lookup (`check_recipient_access` over
-a socketmap) that refuses mail to disabled users, and to aliases that lead only to them.
+Mailu's `enabled` only blocks sign-ins; mail to a disabled user is still delivered. So for
+`close` the adapter also answers a Postfix lookup (`check_recipient_access` over a
+socketmap) that refuses mail to disabled users, and to aliases that lead only to them; see
+[Running Viauna next to Mailu](../docs/self-hosting/mailu.md#closing-mailboxes).
 Mailu itself is unchanged. It starts in one deployment's own infrastructure, and may move
 into this repository as an optional image once the actions settle.
 
@@ -225,16 +227,29 @@ into this repository as an optional image once the actions settle.
 
 1. 0.7: `MAILBOX_ADMIN` with `capabilities`, `changePassword` and `setPassword`;
    recovery; admin reset links; the breach check.
-2. Closing and reopening mailboxes, from the admin page.
+2. Closing and reopening mailboxes, from the admin page (built for 0.8).
 3. A second factor for signing in to Viauna, with an authenticator app.
 4. App passwords.
 
+## Closing, as built (0.8)
+
+- **A closed mailbox's owner sees a refused password**, as anyone would: Viauna doesn't
+  ask `status` at sign-in, so the sign-in page tells strangers nothing about an address.
+  The owner finds out from whoever runs the server, or at the last step of Forgot
+  password?, after proving who they are.
+- **`status` is one mailbox at a time**, looked up by address on the admin page. Listing
+  every mailbox would make Viauna a directory of the server, which it isn't meant to be.
+- Offered only when the backend lists all three of `status`, `close` and `reopen`.
+- Closing ends what Viauna does for the mailbox: its sessions (and sync), reset links and
+  recoveries waiting, and its push subscriptions. Reopening restores none of them. Viauna
+  keeps no list of closed mailboxes.
+- An admin can't close the mailbox they're signed in with.
+- The Mailu adapter refuses `close` and `reopen` for global admins and domain managers, as
+  it does `setPassword`, and answers Postfix's `check_recipient_access` over a socketmap
+  (port 8025). It resolves aliases through Mailu's own `/internal/postfix/alias` lookup and
+  keeps answers for a minute, dropped on every close or reopen.
+
 ## Open questions
 
-- What a closed mailbox's owner sees at sign-in. The mail server only says the password
-  was refused; Viauna could ask `status` and say the mailbox is closed, which also tells
-  anyone trying that address.
-- Whether `status` should list mailboxes, so the admin page can show them all, or stay
-  one mailbox at a time.
 - Exporting recovery methods along with the rest of a person's data, as the backends rule
   asks. (Backup codes can't be exported: only their hashes are kept.)

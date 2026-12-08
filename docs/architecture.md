@@ -15,9 +15,10 @@ server/                Node (TypeScript, Hono)
   cli.ts               the `viauna` command
   log.ts               one-line JSON logs
   auth.ts              sign-in, sessions, rate limits, password change
-  password.ts          password changes and resets (MAILBOX_ADMIN): link, command, webhook or LDAP; what each can do
+  password.ts          the mailbox backend (MAILBOX_ADMIN): password changes and resets, a mailbox's status, closing and reopening; what each backend can do
   recovery.ts          getting back in: recovery address, backup codes, Forgot password?, admins' reset links
   breach.ts            new passwords: the rules, and the breached-password check (Pwned Passwords range API)
+  mailboxes.ts         closing and reopening mailboxes from the admin page, and what closing ends here
   crypto.ts            session cookies, credential encryption, the server secret
   netpolicy.ts         vetting servers entered at sign-in: public addresses only, pinned
   storage.ts           opens both stores at startup; upgrades older layouts
