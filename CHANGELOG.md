@@ -9,6 +9,11 @@ its notes before moving to it. A patch release (0.2.0 to 0.2.1) only fixes thing
 
 ## Unreleased
 
+## 0.8.1 - 2026-12-10
+
+Fixes for phones: Settings can be reached, the mail list reads as it should, and
+Contacts fits the screen.
+
 ### Fixed
 
 - **On a phone**: Settings is at the foot of the menu on the left, as the header has no
