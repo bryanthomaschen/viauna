@@ -151,12 +151,13 @@ export function ContactsView({ label }: { label: string | null }) {
             </DropdownMenu.Content>
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
-        <button type="button" className="btn btn-primary" onClick={() => open({ initial: label ? { labels: [label] } : {} })}><Plus size={18} /> Create contact</button>
+        {/* On a phone, the floating button at the foot of the screen (Shell). */}
+        <button type="button" className="btn btn-primary hide-narrow" onClick={() => open({ initial: label ? { labels: [label] } : {} })}><Plus size={18} /> Create contact</button>
       </div>
       {tidying && <TidyDialog onClose={() => setTidying(false)} />}
       {renaming && label && <RenameLabelDialog label={label} onClose={() => setRenaming(false)} />}
       {sync?.server && <SyncLine sync={sync} />}
-      <div className="settings">
+      <div className="settings contacts-list">
         {list.isPending ? (
           <div className="empty"><div className="spinner lg" /></div>
         ) : !contacts.length ? (
@@ -171,7 +172,7 @@ export function ContactsView({ label }: { label: string | null }) {
         ) : (
           <table className="contacts-table">
             <thead>
-              <tr><td>Name</td><td>Email</td><td className="hide-narrow">Phone</td><td className="hide-narrow">Company</td></tr>
+              <tr><td>Name</td><td className="hide-narrow">Email</td><td className="hide-narrow">Phone</td><td className="hide-narrow">Company</td></tr>
             </thead>
             <tbody>
               {contacts.map((c) => (
@@ -179,11 +180,17 @@ export function ContactsView({ label }: { label: string | null }) {
                   <td>
                     <span className="contact-name">
                       <Avatar person={{ address: c.emails[0] ?? c.name, name: c.name }} size={32} />
-                      <span>{c.name}</span>
-                      {c.labels.filter((l) => l.toLowerCase() !== label?.toLowerCase()).map((l) => <span key={l} className="chip">{l}</span>)}
+                      {/* On a phone, the name and labels over the address, which has no column there. */}
+                      <span className="contact-text">
+                        <span className="contact-title">
+                          <span>{c.name}</span>
+                          {c.labels.filter((l) => l.toLowerCase() !== label?.toLowerCase()).map((l) => <span key={l} className="chip">{l}</span>)}
+                        </span>
+                        {c.emails[0] && <span className="contact-email">{c.emails[0]}</span>}
+                      </span>
                     </span>
                   </td>
-                  <td>{c.emails[0] ?? ""}{c.emails.length > 1 && <span className="more"> +{c.emails.length - 1}</span>}</td>
+                  <td className="hide-narrow">{c.emails[0] ?? ""}{c.emails.length > 1 && <span className="more"> +{c.emails.length - 1}</span>}</td>
                   <td className="hide-narrow">{c.phone ?? ""}</td>
                   <td className="hide-narrow">{c.organization}</td>
                 </tr>

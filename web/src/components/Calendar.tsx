@@ -63,6 +63,7 @@ import { IconButton, menuPlacement, narrow, useNarrow } from "./common";
 import { deleteEvent, undoable } from "./EventDialog";
 import { Guests } from "./Invitation";
 import { useViewHandlers } from "./shortcuts";
+import { SettingsNavItem } from "./Sidebar";
 
 /** FullCalendar's name for each view; the four-day and schedule views are its custom ones. */
 const FC_VIEW: Record<CalendarView, string> = {
@@ -237,6 +238,7 @@ export function CalendarSidebar({ route, collapsed, open }: { route: Route; coll
           </ul>
         </>
       )}
+      <SettingsNavItem route={route} tab="calendar" />
     </nav>
   );
 }

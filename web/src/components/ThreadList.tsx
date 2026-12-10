@@ -1,19 +1,19 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Archive, ArchiveRestore, ChevronDown, ChevronLeft, ChevronRight, EllipsisVertical, FolderInput, Inbox, Mail, MailOpen,
+  Archive, ArchiveRestore, Check, ChevronDown, ChevronLeft, ChevronRight, EllipsisVertical, FolderInput, Inbox, Mail, MailOpen,
   OctagonAlert, Paperclip, RefreshCw, Search, Star, Tag, Trash2,
 } from "lucide-react";
 import { type DragEvent, memo, useEffect, useMemo, useRef, useState } from "react";
-import { listState, useAccount } from "../lib/account";
+import { type AccountContextValue, listState, useAccount } from "../lib/account";
 import { type ActionRequest, runAction } from "../lib/actions";
 import { api } from "../lib/api";
 import { openDraft } from "../lib/compose";
 import { listDate, participantLine, textOn } from "../lib/format";
 import { type Folder, type Route, folderPath, navigate, threadPath, viewParam } from "../lib/router";
 import { toast } from "../lib/store";
-import type { Label, ThreadSummary } from "../lib/types";
-import { IconButton, menuPlacement, useNarrow } from "./common";
+import type { Address, Label, ThreadSummary } from "../lib/types";
+import { Avatar, IconButton, menuPlacement, useNarrow } from "./common";
 import { LabelPicker, MovePicker } from "./Pickers";
 import { steeringByKeyboard, useViewHandlers } from "./shortcuts";
 import { THREAD_DRAG } from "./Sidebar";
@@ -30,6 +30,18 @@ export function LabelChip({ label, keyword, onRemove, large }: { label?: Label; 
       )}
     </span>
   );
+}
+
+const FOLDER_TITLES: Record<string, string> = {
+  inbox: "Inbox", starred: "Starred", sent: "Sent Mail", drafts: "Drafts", all: "All Mail", spam: "Spam", trash: "Trash", archive: "Archive",
+};
+
+/** A view's name: the tab's title, and the heading of a phone's list. */
+export function folderTitle(f: Folder, acct: AccountContextValue): string {
+  if (f.kind === "label") return acct.labelByKeyword.get(f.keyword)?.name ?? f.keyword;
+  if (f.kind === "folder") return acct.mailboxById.get(f.id)?.name ?? "Folder";
+  if (f.kind === "search") return "Search results";
+  return FOLDER_TITLES[f.kind];
 }
 
 /** What the list's actions mean in this folder. */
@@ -49,8 +61,11 @@ interface RowProps {
   folder: Folder;
   selected: boolean;
   focused: boolean;
-  /** A phone's list: no checkboxes, so a long press selects, and while anything is, a tap too. */
+  /** A phone's list: no checkboxes; a tap on the picture or a long press selects, and while
+   * anything is, a tap anywhere on a row too. */
   phone: boolean;
+  /** The mailbox's own address: the picture of a conversation with only drafts in it. */
+  self: Address;
   selecting: boolean;
   labels: Map<string, Label>;
   inboxId: number | undefined;
@@ -62,7 +77,7 @@ interface RowProps {
 
 const LONG_PRESS_MS = 450;
 
-const Row = memo(function Row({ t, folder, selected, focused, phone, selecting, labels, inboxId, onOpen, onSelect, onAction, onDragStart }: RowProps) {
+const Row = memo(function Row({ t, folder, selected, focused, phone, self, selecting, labels, inboxId, onOpen, onSelect, onAction, onDragStart }: RowProps) {
   const { parts, count } = participantLine(t.participants, t.count);
   // A finger held still on the row; moving it (a scroll) or lifting it early lets go.
   const press = useRef<{ timer: number; x: number; y: number; done: boolean } | null>(null);
@@ -77,6 +92,14 @@ const Row = memo(function Row({ t, folder, selected, focused, phone, selecting, 
   const sentView = folder.kind === "sent";
   const showInbox = (folder.kind === "search" || folder.kind === "all" || folder.kind === "starred" || folder.kind === "label") && inboxId !== undefined && t.mailboxIds.includes(inboxId);
   const caps = folderCaps(folder, null);
+  const star = (
+    <button type="button" className={`star-btn ${t.starred ? "on" : ""}`} aria-label={t.starred ? "Starred" : "Not starred"} aria-pressed={t.starred}
+      onClick={() => onAction({ action: t.starred ? "unstar" : "star", threads: [t.id] })}>
+      <Star size={18} fill={t.starred ? "currentColor" : "none"} />
+    </button>
+  );
+  // On a phone, the picture of the last other person to write; a tap on it selects the row.
+  const who = phone ? (t.participants.findLast((p) => !p.me) ?? t.participants[0] ?? self) : undefined;
   return (
     <div
       className={`row ${t.unread ? "unread" : ""} ${selected ? "selected" : ""} ${focused ? "focused" : ""}`}
@@ -111,16 +134,19 @@ const Row = memo(function Row({ t, folder, selected, focused, phone, selecting, 
       }}
     >
       <div className="cells-left">
-        <div className="cell-check">
-          <input type="checkbox" className="checkbox" checked={selected} aria-label="Select conversation"
-            onChange={() => {}} onClick={(e) => onSelect(t.id, e.shiftKey)} />
-        </div>
-        <div className="cell-star">
-          <button type="button" className={`star-btn ${t.starred ? "on" : ""}`} aria-label={t.starred ? "Starred" : "Not starred"} aria-pressed={t.starred}
-            onClick={() => onAction({ action: t.starred ? "unstar" : "star", threads: [t.id] })}>
-            <Star size={18} fill={t.starred ? "currentColor" : "none"} />
+        {phone ? (
+          <button type="button" className="row-pick" aria-label="Select conversation" aria-pressed={selected} onClick={() => onSelect(t.id, false)}>
+            {selected ? <span className="row-picked"><Check size={22} /></span> : <Avatar person={who} size={40} />}
           </button>
-        </div>
+        ) : (
+          <>
+            <div className="cell-check">
+              <input type="checkbox" className="checkbox" checked={selected} aria-label="Select conversation"
+                onChange={() => {}} onClick={(e) => onSelect(t.id, e.shiftKey)} />
+            </div>
+            <div className="cell-star">{star}</div>
+          </>
+        )}
       </div>
       <div className="sender">
         {sentView && t.recipients.length ? (
@@ -143,6 +169,7 @@ const Row = memo(function Row({ t, folder, selected, focused, phone, selecting, 
         {t.attachments && <Paperclip size={16} className="attach-icon" aria-label="Has attachment" />}
         <span className="date" title={new Date(t.date).toLocaleString()}>{listDate(t.date)}</span>
       </div>
+      {phone && <div className="cell-star">{star}</div>}
       <div className="hover-actions">
         {caps.archive && (
           <IconButton label="Archive" size="sm" onClick={() => onAction({ action: "archive", threads: [t.id] })}><Archive size={18} /></IconButton>
@@ -198,6 +225,8 @@ export function ThreadList({ route }: { route: Route }) {
   const threads = data?.threads ?? NO_THREADS;
   const { cursor, selected } = listState.use();
   const phone = useNarrow();
+  const selfName = acct.settings?.name || acct.accounts[acct.index]?.name || "";
+  const self = useMemo(() => ({ address: acct.email, name: selfName }), [acct.email, selfName]);
   const lastClicked = useRef<number | null>(null);
   const [menu, setMenu] = useState<"label" | "move" | null>(null);
 
@@ -356,6 +385,8 @@ export function ThreadList({ route }: { route: Route }) {
   return (
     <>
       <div className={`toolbar ${sel.length ? "selecting" : ""}`} role="toolbar" aria-label="Conversation actions">
+        {/* A phone has no checkboxes until something is selected: the list's name instead. */}
+        {phone && !sel.length && <h2 className="list-title">{folderTitle(folder, acct)}</h2>}
         <div className="select-all">
           <IconButton label="Select" size="sm" onClick={() => (sel.length ? selectBy(() => false) : selectBy(() => true))}>
             <input type="checkbox" className="checkbox" readOnly tabIndex={-1} aria-hidden checked={allSelected}
@@ -491,6 +522,7 @@ export function ThreadList({ route }: { route: Route }) {
                 selected={selected.has(t.id)}
                 focused={i === cursor}
                 phone={phone}
+                self={self}
                 selecting={sel.length > 0}
                 labels={acct.labelByKeyword}
                 inboxId={acct.special.inbox?.id}

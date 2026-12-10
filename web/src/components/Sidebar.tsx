@@ -1,6 +1,6 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useQueryClient } from "@tanstack/react-query";
-import { Archive, BookUser, ChevronDown, ChevronUp, EllipsisVertical, File, Folder, FolderPlus, Inbox, Mails, OctagonAlert, Pencil, Plus, Send, Star, Tag, Trash2 } from "lucide-react";
+import { Archive, BookUser, ChevronDown, ChevronUp, EllipsisVertical, File, Folder, FolderPlus, Inbox, Mails, OctagonAlert, Pencil, Plus, Send, Settings, Star, Tag, Trash2 } from "lucide-react";
 import { type DragEvent, type ReactNode, useState } from "react";
 import { ui, useAccount } from "../lib/account";
 import { runAction } from "../lib/actions";
@@ -88,6 +88,19 @@ function NavItem({
         </DropdownMenu.Root>
       )}
     </li>
+  );
+}
+
+/**
+ * Settings, at the foot of a phone's drawer: the header's Settings button doesn't fit on a
+ * phone's screen. On a wider one it's hidden here, as the header has it.
+ */
+export function SettingsNavItem({ route, tab }: { route: Route; tab?: string }) {
+  const acct = useAccount();
+  return (
+    <ul className="nav nav-foot">
+      <NavItem icon={<Settings size={20} />} label="Settings" to={`/u/${acct.index}/settings${tab ? `?tab=${tab}` : ""}`} active={route.name === "settings"} />
+    </ul>
   );
 }
 
@@ -241,6 +254,7 @@ export function Sidebar({ route, collapsed, open }: { route: Route; collapsed: b
           );
         })}
       </ul>
+      <SettingsNavItem route={route} />
     </nav>
   );
 }

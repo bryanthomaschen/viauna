@@ -1,6 +1,6 @@
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, UserPlus } from "lucide-react";
 import { Suspense, lazy, useCallback, useEffect } from "react";
 import { AccountProvider, ui, useAccount } from "../lib/account";
 import { composes, openCompose } from "../lib/compose";
@@ -14,7 +14,7 @@ import { Dialogs, Toasts } from "./common";
 import { Header } from "./Header";
 import { useCommandMenuKey, useShortcuts } from "./shortcuts";
 import { Sidebar } from "./Sidebar";
-import { ThreadList } from "./ThreadList";
+import { ThreadList, folderTitle } from "./ThreadList";
 
 // The rich-text editor is most of the bundle; load it with the first compose window.
 const ComposeDock = lazy(() => import("./Compose").then((m) => ({ default: m.ComposeDock })));
@@ -45,10 +45,6 @@ export function Shell({ route, accounts, appName }: { route: Route; accounts: Se
   );
 }
 
-const FOLDER_TITLES: Record<string, string> = {
-  inbox: "Inbox", starred: "Starred", sent: "Sent Mail", drafts: "Drafts", all: "All Mail", spam: "Spam", trash: "Trash", archive: "Archive",
-};
-
 function useDocumentTitle(route: Route, appName: string) {
   const acct = useAccount();
   const unread = acct.special.inbox?.unread ?? 0;
@@ -58,23 +54,29 @@ function useDocumentTitle(route: Route, appName: string) {
     if (route.name === "settings") name = "Settings";
     else if (route.name === "contacts") name = "Contacts";
     else if (route.name === "calendar") name = "Calendar";
-    else if (f.kind === "label") name = acct.labelByKeyword.get(f.keyword)?.name ?? f.keyword;
-    else if (f.kind === "folder") name = acct.mailboxById.get(f.id)?.name ?? "Folder";
-    else if (f.kind === "search") name = "Search results";
-    else name = FOLDER_TITLES[f.kind];
+    else name = folderTitle(f, acct);
     const count = f.kind === "inbox" && unread ? ` (${unread})` : "";
     document.title = `${name}${count} - ${acct.email} - ${appName}`;
   }, [route, acct, unread, appName]);
 }
 
 /**
- * The floating Compose button on phones, where the sidebar is a drawer; Create in the calendar.
- * Only over a list: in a conversation it would cover the reply, and Settings and Contacts have
- * their own buttons.
+ * The floating Compose button on phones, where the sidebar is a drawer; Create in the calendar,
+ * Create contact in Contacts (whose toolbar has no room for its own button on a phone). Only
+ * over a list: in a conversation it would cover the reply, and Settings has none.
  */
 function ComposeFab({ route }: { route: Route }) {
   const acct = useAccount();
-  if (route.name === "mail" ? route.thread !== null : route.name !== "calendar") return null;
+  if (route.name === "mail" ? route.thread !== null : route.name !== "calendar" && route.name !== "contacts") return null;
+  if (route.name === "contacts") {
+    const label = route.contactsLabel;
+    return (
+      <button type="button" className="compose-btn compose-fab" onClick={() => ui.set((s) => ({ ...s, contactDialog: { initial: label ? { labels: [label] } : {} } }))}>
+        <UserPlus size={22} />
+        <span>Create contact</span>
+      </button>
+    );
+  }
   if (route.name === "calendar") {
     return (
       <button type="button" className="compose-btn compose-fab" onClick={() => ui.set((s) => ({ ...s, eventDialog: { initial: {} } }))}>

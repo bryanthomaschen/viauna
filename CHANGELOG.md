@@ -9,6 +9,19 @@ its notes before moving to it. A patch release (0.2.0 to 0.2.1) only fixes thing
 
 ## Unreleased
 
+### Fixed
+
+- **On a phone**: Settings is at the foot of the menu on the left, as the header has no
+  room for its button (it couldn't be reached at all). The mail list's rows are three
+  lines beside the sender's picture (who and when, the subject, then the latest message
+  with its star), without the gap under the sender; a tap on the picture selects the
+  conversation, and the list's name stands where its checkbox was until something is
+  selected. In Contacts, Create contact is a button at the bottom of the screen, the
+  search lines up with the list, and each contact shows its address under its name.
+- On touch screens, a button no longer stays grey after it's tapped, and the list's
+  checkboxes look the same on every platform (a phone's was a solid black square in dark
+  mode).
+
 ## 0.8.0 - 2026-12-08
 
 Security: two-step sign-in, with a code from an authenticator app after the password,

@@ -1194,13 +1194,28 @@ describe.skipIf(!enabled)("in a browser", { timeout: 30_000 }, () => {
       await page.locator(".row .summary").nth(0).tap();
       await page.locator(".row .summary").nth(1).tap();
       await until(async () => (await selectedRows()) === 0, "taps to clear the selection");
+      await page.locator(".row .row-pick").nth(1).tap();
+      await until(async () => (await selectedRows()) === 1, "a tap on a row's picture to select it");
+      if (where() !== "/u/0/inbox") throw new Error(`a tap on a row's picture went to ${where()}`);
+      await page.locator(".row .row-pick").nth(1).tap();
+      await until(async () => (await selectedRows()) === 0, "a second tap on the picture to clear it");
       await page.locator(".row .summary").nth(0).tap();
       await until(() => page.locator(".msg").count(), "a tap to open the conversation");
       if (await page.locator(".compose-fab").count()) throw new Error("the Compose button is over the conversation and its reply");
       if ((await sideways(".toolbar")) > 1) throw new Error("the conversation's toolbar is wider than the screen");
     });
 
-    it("no settings tab, nor the admin page with a long link, is wider than the screen", async () => {
+    it("Settings is in the menu, and neither it nor Contacts is wider than the screen", async () => {
+      await page.goto(`${base}/u/0/inbox`);
+      await page.getByRole("button", { name: "Main menu" }).tap();
+      await page.locator(".sidebar.open").getByRole("link", { name: "Settings" }).tap();
+      await until(() => where() === "/u/0/settings", "the menu's Settings to open Settings");
+      await page.goto(`${base}/u/0/contacts`);
+      await page.locator(".compose-fab", { hasText: "Create contact" }).tap();
+      await page.getByRole("dialog").waitFor({ timeout: T });
+      await page.keyboard.press("Escape");
+      const wide = await sideways(".contacts-list");
+      if (wide > 1) throw new Error(`Contacts is ${wide}px wider than the screen`);
       for (const tab of ["General", "Accounts", "Labels", "Folders", "Filters", "Calendar"]) {
         await page.goto(`${base}/u/0/settings`);
         await page.getByRole("tab", { name: tab }).tap();

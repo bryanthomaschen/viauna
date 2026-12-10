@@ -8,9 +8,10 @@ server's admins can turn it off, in which case it isn't there.
 
 ## Adding people
 
-- **Create contact** asks for a name, a nickname, labels, company and job title, as many
-  email addresses and phone numbers as you like (each with a label such as Home or
-  Work), a birthday, other dates, and notes.
+- **Create contact** (on a phone, the button at the bottom of the screen) asks for a
+  name, a nickname, labels, company and job title, as many email addresses and phone
+  numbers as you like (each with a label such as Home or Work), a birthday, other dates,
+  and notes.
 - From a message, open its menu (the three dots) and choose **Add … to contacts**. The
   name and address are filled in from the message; if they're already a contact,
   that contact opens instead.

@@ -118,6 +118,9 @@ a { color: var(--primary); }
 
 .icon-btn { display: inline-grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--text-2); cursor: pointer; flex-shrink: 0; }
 .icon-btn:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+/* A touch screen keeps :hover on whatever was tapped last, so a button stayed grey after its
+   tap (or after the file picker it opened was closed). Open and pressed still show. */
+@media (hover: none) { .icon-btn:hover { background: transparent; } }
 .icon-btn[data-state="open"] { background: color-mix(in srgb, var(--text) 16%, transparent); }
 .icon-btn:active { background: color-mix(in srgb, var(--text) 12%, transparent); }
 .icon-btn:disabled { opacity: .38; cursor: default; background: transparent; }
@@ -128,6 +131,7 @@ a { color: var(--primary); }
 .avatar { display: inline-grid; place-items: center; border-radius: 50%; color: #fff; font-weight: 500; flex-shrink: 0; user-select: none; }
 .avatar-btn { padding: 4px; border: 0; background: transparent; border-radius: 50%; cursor: pointer; }
 .avatar-btn:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+@media (hover: none) { .avatar-btn:hover { background: transparent; } }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 20px; border-radius: 18px; border: 0; cursor: pointer; font-weight: 500; letter-spacing: .1px; white-space: nowrap; }
 .btn-primary { background: var(--primary); color: var(--on-primary); }
@@ -178,6 +182,7 @@ a { color: var(--primary); }
 }
 .label-swatch { width: 16px; height: 16px; flex-shrink: 0; }
 .nav-indent-1 { padding-left: 42px; }
+.nav-foot { display: none; }
 .nav-indent-2 { padding-left: 58px; }
 
 /* ------------------------------------------------------------ main panel */
@@ -189,7 +194,13 @@ a { color: var(--primary); }
 .toolbar .range { font-size: 12px; color: var(--text-2); margin-right: 8px; white-space: nowrap; }
 .select-all { display: inline-flex; align-items: center; border-radius: 4px; }
 .select-all:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
-.checkbox { width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; margin: 0; }
+/* The list's checkboxes are drawn here rather than left to the platform, whose own differ (a
+   phone's, in dark mode, was a solid black square). */
+.checkbox { appearance: none; -webkit-appearance: none; display: inline-grid; place-content: center; width: 18px; height: 18px; margin: 0; border: 2px solid var(--text-2); border-radius: 2px; background: transparent; cursor: pointer; }
+.checkbox:checked, .checkbox:indeterminate { background: var(--primary); border-color: var(--primary); }
+.checkbox:checked::before { content: ""; width: 10px; height: 5px; margin-top: -2px; border: solid var(--on-primary); border-width: 0 0 2px 2px; transform: rotate(-45deg); }
+.checkbox:indeterminate::before { content: ""; width: 10px; height: 2px; background: var(--on-primary); }
+.checkbox:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 .sync-banner { display: flex; align-items: center; gap: 8px; padding: 6px 24px; font-size: 13px; color: var(--text-2); background: var(--surface-2); border-bottom: 1px solid var(--border); }
 .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--primary) 25%, transparent); border-top-color: var(--primary); animation: spin .8s linear infinite; flex-shrink: 0; }
@@ -209,6 +220,7 @@ a { color: var(--primary); }
 .row .cell-star { display: grid; place-items: center; width: 40px; height: 40px; }
 .star-btn { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 0; background: transparent; cursor: pointer; color: var(--text-muted); padding: 0; }
 .star-btn:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text-2); }
+@media (hover: none) { .star-btn:hover { background: transparent; color: var(--text-muted); } }
 .star-btn.on { color: var(--star); }
 .row .sender { flex: 0 0 200px; width: 200px; padding-right: 32px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .row .sender .count { color: var(--text-muted); font-weight: 400; font-size: 12px; margin-left: 4px; }
@@ -224,6 +236,11 @@ a { color: var(--primary); }
 .row:hover .hover-actions { display: flex; }
 .row:hover .date { visibility: hidden; }
 .row .attach-icon { color: var(--text-muted); }
+/* A phone's row (ThreadList): the picture that selects it, a tick while it's selected. */
+.row-pick { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.row-pick:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.row-picked { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--primary); color: var(--on-primary); }
+.list-title { flex: 1; min-width: 0; margin: 0 0 0 12px; font-size: 14px; font-weight: 500; letter-spacing: .1px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .chip { display: inline-flex; align-items: center; gap: 2px; height: 18px; padding: 0 5px; border-radius: 4px; background: var(--chip); color: var(--chip-text); font-size: 12px; font-weight: 400; white-space: nowrap; flex-shrink: 0; line-height: 18px; }
 .chip.lg { height: 22px; padding: 0 6px; font-size: 12px; }
@@ -524,6 +541,8 @@ kbd { font-family: inherit; font-size: 12px; padding: 1px 6px; border-radius: 4p
 .contacts-table tbody tr:hover, .contacts-table tbody tr:focus-visible { background: var(--surface-hover); outline: none; }
 .contacts-table tbody td { padding: 8px 16px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 .contacts-table .contact-name { display: flex; align-items: center; gap: 12px; font-weight: 500; }
+.contacts-table .contact-text, .contacts-table .contact-title { display: contents; }
+.contacts-table .contact-email { display: none; }
 .contacts-table .more { color: var(--text-3); font-size: 12px; }
 .contact-form { display: flex; flex-direction: column; gap: 10px; }
 .contact-form .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -839,30 +858,35 @@ kbd { font-family: inherit; font-size: 12px; padding: 1px 6px; border-radius: 4p
   .header .brand { display: none; }
   .header .spacer { display: none; }
   .search { max-width: none; }
-  .header-actions .hide-narrow { display: none; }
+  .hide-narrow { display: none; }
   .app-body { grid-template-columns: 1fr; }
   .sidebar { position: fixed; top: 0; bottom: 0; left: 0; z-index: 85; background: var(--page); box-shadow: var(--shadow-2); transform: translateX(-100%); transition: transform .2s; width: 280px; padding-top: 16px; }
   .sidebar.collapsed { width: 280px; }
   .sidebar.open { transform: none; }
   .sidebar-scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 84; }
   .main { margin: 0; border-radius: 0; }
-  .row { height: auto; min-height: 72px; flex-wrap: wrap; align-items: flex-start; padding: 10px 12px 10px 4px; }
-  .row .cell-check { display: none; }
-  /* A long press selects (ThreadList): the row's checkbox stands in for its star meanwhile. */
-  .row { -webkit-touch-callout: none; user-select: none; }
-  .list.selecting .row .cell-check { display: grid; }
-  .list.selecting .row .cell-star { display: none; }
-  .row .sender { flex: 1 1 auto; width: auto; padding-right: 8px; }
-  .row .summary { order: 3; flex: 1 1 100%; display: block; padding-left: 40px; overflow: hidden; text-overflow: ellipsis; }
+  /* A row in three lines beside the sender's picture: who and when, the subject, then the
+     start of the latest message with the star. A tap on the picture or a long press selects
+     it (ThreadList), so the callout menu is off. */
+  .row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "pick sender meta" "pick summary star"; column-gap: 16px; align-items: start; height: auto; padding: 12px 16px; -webkit-touch-callout: none; user-select: none; }
+  .row .cells-left { grid-area: pick; }
+  .row .sender { grid-area: sender; width: auto; padding-right: 0; font-size: 16px; line-height: 24px; }
+  .row .meta { grid-area: meta; height: 24px; padding-left: 0; gap: 4px; }
+  .row .date { min-width: 0; }
+  .row .summary { grid-area: summary; display: block; line-height: 20px; overflow: hidden; text-overflow: ellipsis; }
   .row .summary .chip { margin-right: 4px; vertical-align: 1px; }
   .row .subject { max-width: none; display: inline; }
   .row .snippet { display: block; white-space: nowrap; }
   .row .snippet::before { content: none; }
+  /* The star on the last line, under the date: its 32px button centred on the 20px line. */
+  .row .cell-star { grid-area: star; display: block; width: auto; height: 20px; align-self: end; justify-self: end; }
+  .row .cell-star .star-btn { margin: -6px -7px 0 0; }
+  /* The list's name in place of the checkbox, which comes back once something is selected. */
+  .toolbar:not(.selecting) .select-all, .toolbar:has(.list-title) .grow { display: none; }
   .compose-btn.compose-fab { display: inline-flex; position: fixed; right: 16px; bottom: 16px; z-index: 40; margin: 0; box-shadow: var(--shadow-2); }
   /* Room to scroll the last row out from under the floating button. */
-  .list, .calendar-grid .calendar-list-days { padding-bottom: 88px; }
+  .list, .calendar-grid .calendar-list-days, .contacts-list { padding-bottom: 88px; }
   .header .search-field .icon-btn:last-child { display: none; }
-  .row .meta { padding-left: 0; }
   .row:hover .date { visibility: visible; }
   .row .hover-actions { display: none !important; }
   .conv-head { padding: 16px; }
@@ -888,13 +912,21 @@ kbd { font-family: inherit; font-size: 12px; padding: 1px 6px; border-radius: 4p
   .links-add .text-input, .links-add select.text-input { flex: 1 1 100%; max-width: none; }
   .add-identity-pair, .add-identity-server { grid-template-columns: 1fr; }
   .admin-main { margin: 0; border-radius: 0; }
-  .contacts-toolbar { flex-wrap: wrap; height: auto; padding: 8px; }
+  .toolbar.contacts-toolbar { flex-wrap: wrap; height: auto; padding: 4px 4px 12px; }
+  /* The drawer's Settings, after a line. */
+  .nav-foot { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
   /* A date's label above it, the date the full width. */
   .contact-form .date-row { grid-template-columns: 1fr auto; row-gap: 6px; }
   .contact-form .date-row > .date-field, .contact-form .date-row > .date-field:last-child { grid-column: 1 / -1; grid-row: 2; }
   .date-field .date-year { width: 120px; flex: 0 1 120px; }
-  .contacts-search { order: 10; max-width: none; flex-basis: 100%; }
-  .contacts-table .hide-narrow { display: none; }
+  /* The search under the title, as far from the screen's edges as the rows' text is. */
+  .contacts-search { order: 10; max-width: none; flex: 1 1 100%; margin: 4px 12px 0; }
+  /* A contact in two lines, the name over the address, under no column headings. */
+  .contacts-table { table-layout: fixed; }
+  .contacts-table thead { display: none; }
+  .contacts-table .contact-text { display: flex; flex-direction: column; min-width: 0; }
+  .contacts-table .contact-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .contacts-table .contact-email { display: block; font-weight: 400; font-size: 13px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .filter-field { grid-template-columns: 1fr; gap: 4px; }
   .filter-size { grid-template-columns: minmax(0, 1fr) 60px 72px; }
   /* Each action, then what it needs under it. */
