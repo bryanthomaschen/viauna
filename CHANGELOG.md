@@ -9,6 +9,12 @@ its notes before moving to it. A patch release (0.2.0 to 0.2.1) only fixes thing
 
 ## Unreleased
 
+## 0.8.2 - 2026-12-11
+
+Security hardening: slower password guessing at the sign-in page, with a log line a tool
+such as fail2ban can ban on, and a tighter rule for what a message may load. Nothing to
+set or change when updating.
+
 ### Security
 
 - **Guessing a password at the sign-in page** is slower and can be banned. One login takes
