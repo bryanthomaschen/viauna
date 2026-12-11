@@ -170,6 +170,26 @@ function sameOrigin(c: Context<Env>, origin: string | null): boolean {
   return !!host && parsed.host === host;
 }
 
+/**
+ * The host our pages are at, as sameOrigin() judges it, when it can be written in a
+ * content policy (a name or IPv4 address, with or without a port); else null.
+ */
+function pageHost(c: Context<Env>): string | null {
+  const host = config.publicUrl
+    ? new URL(config.publicUrl).host
+    : (config.trustProxy && c.req.header("x-forwarded-host")) || c.req.header("host") || "";
+  return /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?$/i.test(host) ? host : null;
+}
+
+/**
+ * What a browser is loading the answer as (Sec-Fetch-Dest) that the API never is, but that
+ * a message can ask for: its CSS may name any address of ours (`background: url(/api/...)`),
+ * and the browser fetches it with the reader's cookie. Only a message's own pictures are
+ * loaded that way. A browser that doesn't say is let through, as before.
+ */
+const LOADED_AS_CONTENT = new Set(["image", "style", "font", "audio", "video", "track", "script", "object", "embed", "manifest", "xslt"]);
+const PICTURE_PATH = /^\/api\/u\/\d+\/messages\/\d+\/\d+\/(cid\/[^/]+|attachments\/\d+)$/;
+
 function setSessionCookie(c: Context<Env>, value: string) {
   setCookie(c, COOKIE_NAME, value, {
     path: "/",
@@ -251,6 +271,10 @@ export function createApp() {
     if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method)) {
       const origin = c.req.header("origin") ?? c.req.header("referer") ?? null;
       if (!sameOrigin(c, origin)) return c.json({ error: "Cross-origin request refused." }, 403);
+    }
+    const dest = c.req.header("sec-fetch-dest");
+    if (dest && LOADED_AS_CONTENT.has(dest) && !(dest === "image" && c.req.method === "GET" && PICTURE_PATH.test(c.req.path))) {
+      return c.json({ error: "Not found." }, 404);
     }
     const cookie = getCookie(c, COOKIE_NAME);
     const auth = await loadSession(cookie);
@@ -505,9 +529,12 @@ export function createApp() {
     const trusted = !!sender && (await isTrustedSender(rt.account.id, sender));
     const allowRemote = settings.images === "always" || trusted || c.req.query("images") === "1";
     const a = c.req.param("a");
+    // The message's own policy lets it load from us only this mailbox's messages (its
+    // inline pictures), not everything at our address; see LOADED_AS_CONTENT.
+    const host = pageHost(c);
     const rendered = render(parsed, {
       allowRemote,
-      origin: "'self'",
+      origin: host ? `${host}/api/u/${int(a)}/messages/` : "'self'",
       cidUrl: (cid) => `/api/u/${a}/messages/${mb.id}/${uid}/cid/${encodeURIComponent(cid)}`,
     });
     // An invitation (or an event to add) in it: the page asks for it on its own, in its zone.

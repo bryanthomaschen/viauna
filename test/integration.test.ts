@@ -135,6 +135,22 @@ describe.skipIf(!enabled)("against a real IMAP server", { timeout: 30_000 }, () 
     expect(withSnippet.snippet).toBe("Yes please");
   });
 
+  it("lets a message load from us only its own pictures", async () => {
+    const list = (await call("GET", "/api/u/0/threads?view=inbox")).json;
+    const m = (await call("GET", `/api/u/0/threads/${list.threads[0].id}?view=inbox`)).json.messages[0];
+    // Its policy names this mailbox's messages, not everything at our address.
+    const res = await app.request(`/api/u/0/messages/${m.mailboxId}/${m.uid}`, { headers: { Cookie: cookie, Host: "mail.example.test" } });
+    expect(((await res.json()) as any).html).toContain("img-src mail.example.test/api/u/0/messages/ data:;");
+    // And what a message's CSS asks for as a picture is answered only where pictures are.
+    const as = (path: string, dest: string) => app.request(path, { headers: { Cookie: cookie, "Sec-Fetch-Dest": dest } });
+    expect((await as("/api/session", "image")).status).toBe(404);
+    expect((await as("/api/u/0/threads?view=inbox", "image")).status).toBe(404);
+    expect((await as(`/api/u/0/messages/${m.mailboxId}/${m.uid}/raw`, "image")).status).toBe(404);
+    expect((await as(`/api/u/0/messages/${m.mailboxId}/${m.uid}/raw`, "style")).status).toBe(404);
+    expect((await as(`/api/u/0/messages/${m.mailboxId}/${m.uid}/raw`, "document")).status).toBe(200);
+    expect((await as("/api/session", "empty")).status).toBe(200);
+  });
+
   it("blocks remote images in the rendered message", async () => {
     const list = (await call("GET", "/api/u/0/threads?view=inbox")).json;
     const digest = list.threads.find((t: any) => t.subject === "Weekly digest");

@@ -109,6 +109,7 @@ Limits built into Viauna. The ones you can change are settings: see
 | Accounts per browser | `MAX_ACCOUNTS`, 10 by default (a setting, 1 to 100) |
 | Session length | `SESSION_DAYS`, 30 by default (a setting, 1 to 3,650) |
 | Sign-in attempts | 20 per client address and 8 per login, every 15 minutes |
+| Wrong passwords for one login | 50 a day, from anywhere; then no sign-in to it until the day is up |
 | Password changes | 5 per mailbox every 15 minutes |
 | New password | 8 to 1,024 characters |
 | Your name | 200 characters |

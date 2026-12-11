@@ -1,5 +1,5 @@
 // Counting attempts (sign-in, codes, password checks) per key, such as an address or a
-// login, within a 15-minute window. In memory: each instance counts its own.
+// login, within a window: 15 minutes unless said. In memory: each instance counts its own.
 const attempts = new Map<string, { count: number; reset: number }>();
 const WINDOW = 15 * 60_000;
 
@@ -8,11 +8,11 @@ const WINDOW = 15 * 60_000;
  * can't all slip under the limit while the first is still waiting on the server.
  * Returns false when the key is over its limit.
  */
-export function take(key: string, max: number): boolean {
+export function take(key: string, max: number, windowMs = WINDOW): boolean {
   const now = Date.now();
   const entry = attempts.get(key);
   if (!entry || entry.reset < now) {
-    attempts.set(key, { count: 1, reset: now + WINDOW });
+    attempts.set(key, { count: 1, reset: now + windowMs });
     return true;
   }
   if (entry.count >= max) return false;

@@ -27,6 +27,8 @@ export { giveBack, take };
 
 export const COOKIE_NAME = "viauna_session";
 const DAY = 86_400_000;
+/** Wrong passwords for one login in a day, from anywhere (docs/how-it-works/limits.md). */
+export const SIGN_IN_PER_DAY = 50;
 
 export interface SessionAccount {
   index: number;
@@ -203,14 +205,32 @@ export async function signIn(
   const endpoints = await resolveEndpoints(input);
   if ("error" in endpoints) return { ok: false, status: 400, error: endpoints.error };
 
+  // The slower limit: guesses spread over many client addresses and kept under the one
+  // of 15 minutes would otherwise add up to hundreds a day for one mailbox.
+  const dayKey = `login-day:${login.toLowerCase()}`;
+  if (!take(dayKey, SIGN_IN_PER_DAY, DAY)) {
+    giveBack(loginKey);
+    giveBack(`ip:${meta.ip}`);
+    return { ok: false, status: 429, error: "Too many wrong passwords for this address today. Try again tomorrow." };
+  }
+
   const creds: Credentials = { user: login, pass: password };
   const result = await verifyLogin(endpoints.imap, creds);
   if (!result.ok) {
     // A server we couldn't reach says nothing about the password.
-    if (result.reason !== "auth") giveBack(loginKey);
+    if (result.reason !== "auth") {
+      giveBack(loginKey);
+      giveBack(dayKey);
+    } else {
+      // The one place a wrong password is recorded with where it came from, for the
+      // operator and for a tool that bans guessers (fail2ban). The address comes first:
+      // the login is whatever was typed, and nothing typed can come before it.
+      log.warn("sign-in failed", { ip: meta.ip, login: login.slice(0, 320) });
+    }
     return { ok: false, status: result.reason === "auth" ? 401 : 502, error: result.message };
   }
   giveBack(loginKey);
+  giveBack(dayKey);
   giveBack(`ip:${meta.ip}`);
 
   const who: WaitingAccount = { login, email, imap: endpointKey(endpoints.imap), smtp: endpointKey(endpoints.smtp) };

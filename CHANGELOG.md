@@ -9,6 +9,18 @@ its notes before moving to it. A patch release (0.2.0 to 0.2.1) only fixes thing
 
 ## Unreleased
 
+### Security
+
+- **Guessing a password at the sign-in page** is slower and can be banned. One login takes
+  at most 50 wrong passwords a day, from anywhere, beside the limits every 15 minutes
+  (which let guesses spread over many addresses add up to hundreds a day). Each wrong
+  password is logged as `sign-in failed` with the client's address, for fail2ban or
+  whoever reads the log; before, nothing recorded it.
+- **A message can't make your browser ask Viauna for anything but its own pictures.** Its
+  CSS could name any address of Viauna's (`background: url(/api/...)`), fetched with your
+  cookie. Nothing fetched that way changed anything, and now it isn't answered at all.
+- `css-what` updated for its advisories (Viauna never gave it a selector from a message).
+
 ## 0.8.1 - 2026-12-10
 
 Fixes for phones: Settings can be reached, the mail list reads as it should, and

@@ -244,7 +244,12 @@ should say which kind it is.
 - **Message HTML**: sanitize-html with an allowlist; then linkedom rewrites links
   (`target=_blank`, `rel=noopener noreferrer`), cid images, and blocked remote images;
   shown via `srcdoc` in an iframe sandboxed without `allow-scripts`, with a per-message
-  CSP (`script-src 'none'`, remote `img-src` only when allowed).
+  CSP (`script-src 'none'`, remote `img-src` only when allowed). A message's CSS can
+  still name an address of Viauna's own (`background: url(/api/...)`), which the browser
+  would fetch with the reader's cookie. Two things stop that: the message's CSP allows
+  images from Viauna only under that mailbox's `/api/u/N/messages/`, and the API answers
+  404 to anything a browser says it is loading as an image, stylesheet, font or other
+  content (`Sec-Fetch-Dest`), except a message's inline images and attachments.
 - **Attachments** download as `application/octet-stream` with `Content-Disposition:
   attachment`, except a short list of safe types viewed inline under a sandbox CSP.
 - **SSRF**: users can't choose mail servers unless the operator allows it, and even then
@@ -258,7 +263,10 @@ should say which kind it is.
 - **Brute force**: sign-in attempts are counted before the login is tried (so
   parallel bursts can't slip under the limit), per IP and per login; with
   `TRUST_PROXY` the client address is the last `X-Forwarded-For` entry, the one your
-  proxy added.
+  proxy added. A login also has a limit for the day, for guesses spread over many
+  addresses. Each wrong password is logged as `sign-in failed` with the client address
+  first, so a tool such as fail2ban can ban a guesser
+  ([limits](how-it-works/limits.md#accounts-and-settings)).
 - **Live updates** stop for an account once it is signed out or its session expires:
   the stream checks before each event and every 25 s.
 - **Admins** are mailboxes listed in the admins setting, signed in through the

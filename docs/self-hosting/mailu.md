@@ -42,6 +42,11 @@ Notes:
   password counts against everyone. Exempt the Viauna container's subnet with Mailu's
   `AUTH_RATELIMIT_EXEMPTION`; Viauna applies its own per-IP and per-login limits to the
   real client addresses (set `TRUST_PROXY=true` so it sees them).
+- If fail2ban bans Mailu's failed logins, it can't see the ones made through Viauna:
+  Mailu logs them from the Viauna container's address. Viauna logs each wrong password
+  itself, as one line of JSON that starts
+  `{"t":"...","level":"warn","msg":"sign-in failed","ip":"203.0.113.7",`, so a second
+  jail can read Viauna's log and ban on that address.
 - Mailu enables Dovecot full-text search when `FULL_TEXT_SEARCH` is set, which makes
   body search in Viauna fast.
 - "Report spam" and "Not spam" move messages into and out of Junk exactly as any other
