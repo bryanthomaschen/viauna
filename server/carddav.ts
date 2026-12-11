@@ -64,6 +64,8 @@ function text(value: unknown): string | null {
 export class DavClient {
   private readonly authorization: string;
   private readonly timeoutMs: number;
+  /** The server the first request went to: the only one the password is sent to. */
+  private origin: string | null = null;
 
   constructor(auth: DavAuth, timeoutMs = TIMEOUT_MS) {
     this.authorization = `Basic ${Buffer.from(`${auth.username}:${auth.password}`, "utf8").toString("base64")}`;
@@ -71,6 +73,11 @@ export class DavClient {
   }
 
   async request(method: string, url: string, opts: { body?: string; headers?: Record<string, string>; depth?: "0" | "1" } = {}) {
+    // The server's answers name addresses to ask next. One at another server would be
+    // sent this mailbox's password, so it's refused.
+    const origin = new URL(url).origin;
+    this.origin ??= origin;
+    if (origin !== this.origin) throw new DavError(`The contacts server pointed to another server (${new URL(url).host}), which isn't asked.`, 0);
     let res: Response;
     try {
       res = await fetch(url, {

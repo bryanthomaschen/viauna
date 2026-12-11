@@ -197,6 +197,9 @@ export class ManageSieve {
         // Never fall back to sending the password in the clear.
         if (!client.capabilities.starttls) throw new SieveError("The mail server's filter service doesn't offer STARTTLS.");
         await client.command("STARTTLS");
+        // Anything that came with the answer came unencrypted, from whoever is in
+        // between: it must not be read as the server's first words once TLS is on.
+        if (client.buf.length) throw new SieveError("The mail server's filter service sent more than its answer before encrypting.");
         socket.removeAllListeners("data").removeAllListeners("timeout").removeAllListeners("error").removeAllListeners("close");
         socket.on("error", () => {}); // the TLS socket reports it
         const secure = tls.connect({ socket, ...tlsOptions });

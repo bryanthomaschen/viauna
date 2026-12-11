@@ -15,6 +15,7 @@
 // up, and sends its email after answering, so neither its words nor its timing tell
 // anyone which mailboxes do.
 import crypto from "node:crypto";
+import { sql } from "kysely";
 import { MIN_PASSWORD, newPasswordProblem } from "./breach.ts";
 import { giveBack, take } from "./attempts.ts";
 import { config, endpointKey, onOwnServer, setting, verifiedAddress } from "./config.ts";
@@ -84,18 +85,25 @@ const isEmailedCode = (input: string) => /^\d{8}$/.test(input.replace(/[\s-]/g, 
 
 type OwnAccount = { id: number; login: string; email: string };
 
-/** The account on this server's own mail server with this login or address, if it ever signed in here. */
+/**
+ * The account on this server's own mail server with this login, if it ever signed in here;
+ * or, where logins aren't addresses (ann, not ann@example.com), the one that gave this
+ * address at sign-in. Where logins are addresses, the address typed at sign-in finds
+ * nothing: anyone can type someone else's beside their own login, and what's found here
+ * is whose password is reset, whose mailbox an admin closes.
+ */
 async function ownAccount(address: string): Promise<OwnAccount | null> {
   if (!config.imap) return null;
   const imapHash = sha256(endpointKey(config.imap));
-  const row = await state()
+  const wanted = address.toLowerCase();
+  const rows = await state()
     .selectFrom("accounts")
     .select(["id", "login", "email"])
     .where("imap_hash", "=", imapHash)
-    .where((eb) => eb.or([eb("login", "=", address), eb("email", "=", address)]))
+    .where((eb) => eb.or([eb("login", "=", address), eb(sql<string>`lower(login)`, "=", wanted), eb("email", "=", address)]))
     .orderBy("id")
-    .executeTakeFirst();
-  return row ?? null;
+    .execute();
+  return rows.find((r) => r.login === address) ?? rows.find((r) => r.login.toLowerCase() === wanted) ?? rows.find((r) => !r.login.includes("@")) ?? null;
 }
 
 /**

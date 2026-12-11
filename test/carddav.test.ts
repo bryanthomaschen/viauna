@@ -4,6 +4,8 @@
 // each test uses a fresh one, so they never see each other's address books.
 import crypto from "node:crypto";
 import fs from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -257,5 +259,35 @@ describe.skipIf(!SERVER).each(ENGINES)("contacts sync on $name", ({ url }) => {
     await sync();
     expect(await names()).toEqual(["Dee Ng"]);
     expect(await onServer()).toEqual(["Dee Ng"]);
+  });
+});
+
+describe("the mailbox password", () => {
+  it("goes only to the contacts server asked first, wherever its answers point", async () => {
+    const asked: string[] = [];
+    const elsewhere = http.createServer((req, res) => {
+      asked.push(`${req.method} ${req.url} ${req.headers.authorization ?? "no password"}`);
+      res.writeHead(207).end("<multistatus/>");
+    });
+    await new Promise<void>((r) => elsewhere.listen(0, "127.0.0.1", r));
+    const there = `http://127.0.0.1:${(elsewhere.address() as AddressInfo).port}`;
+    const server = http.createServer((_req, res) => {
+      res.writeHead(207, { "Content-Type": "application/xml" }).end(
+        `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:carddav"><d:response><d:href>/</d:href><d:propstat><d:prop>` +
+          `<d:current-user-principal><d:href>${there}/principal/</d:href></d:current-user-principal>` +
+          `<c:addressbook-home-set><d:href>${there}/home/</d:href></c:addressbook-home-set>` +
+          `</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>`,
+      );
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    try {
+      const client = new DavClient({ username: "ann@example.test", password: "secret" }, 2000);
+      await client.discover(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`).catch(() => {});
+      await expect(client.request("GET", `${there}/x.vcf`)).rejects.toThrow(/another server/);
+      expect(asked).toEqual([]);
+    } finally {
+      server.close();
+      elsewhere.close();
+    }
   });
 });

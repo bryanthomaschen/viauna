@@ -257,6 +257,12 @@ should say which kind it is.
   are fetched the same way: every address a name has is checked as it's looked up, the
   connection goes to one of them, and redirects are checked again, within limits on time
   and size.
+- **Calendar data from outside** (invitations in mail, imported files, calendars from the
+  web) can carry a repeat rule with no occurrences, which the iCalendar library would
+  look for to the year 10000 while the server did nothing else. The search for a rule's
+  next occurrence is counted and given up ([limits](how-it-works/limits.md)). A message
+  changes or removes an event already in a calendar only if it names that event's
+  organiser.
 - **Secret calendar addresses** are 256-bit random tokens, kept only as their SHA-256,
   served at `/ical/` without a session and outside `/api/`, so none of the session or CSRF
   machinery is involved; a wrong one is a 404.

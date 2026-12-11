@@ -9,6 +9,27 @@ its notes before moving to it. A patch release (0.2.0 to 0.2.1) only fixes thing
 
 ## Unreleased
 
+### Security
+
+- **An invitation could stop the server.** A repeat rule with no occurrences (every day,
+  but only on 30 February) sent the calendar library looking to the year 10000, and
+  nothing else was answered meanwhile, for minutes or hours: when the message was
+  opened, or such a file imported or subscribed to. The search is now given up after
+  5,000 days without an occurrence.
+- **Two-step sign-in couldn't be gone round with the login in another case.** Mail servers
+  read `Ann@example.com` and `ann@example.com` as one mailbox; Viauna made the second a
+  new account, without two-step sign-in. It's now signed in to the account the mailbox
+  has. A password was still needed.
+- **Forgot password? and the admin page find a mailbox by its login**, not by an address
+  someone typed beside their own login at sign-in, which could send an admin's reset
+  link, closing or turning off of two-step sign-in to the wrong mailbox. Where logins
+  aren't addresses, the address given at sign-in still finds the account.
+- **An invitation changes or removes an event in your calendar only if it names the
+  event's organiser.** Before, any message with the event's UID could offer to.
+- The mailbox password goes only to the contacts server set up (`CARDDAV_URL`), not to
+  another its answers point to; and the filter service's answer to STARTTLS is refused
+  if more came with it unencrypted.
+
 ## 0.8.2 - 2026-12-11
 
 Security hardening: slower password guessing at the sign-in page, with a log line a tool

@@ -61,6 +61,28 @@ export type Scope = "this" | "following" | "all";
 export const LIMITS = { interval: 999, count: 9999, ruleText: 2000 };
 /** Occurrences worked out at most, from the first: a daily event for 130 years. */
 const MAX_OCCURRENCES = 50_000;
+/**
+ * A rule's days that aren't occurrences, looked through at most: in a row (a rule for
+ * 30 February has no occurrence at all, and the library would look for one to the year
+ * 10000, with everything else waiting), and in one walk. A daily rule kept to 29 February
+ * goes 2,921 days without one; a weekday rule passes two days in seven.
+ */
+const MAX_MISSES_IN_A_ROW = 5_000;
+const MAX_MISSES = 30_000;
+let misses = 0;
+let missesInARow = 0;
+class TooSparse extends Error {}
+// The library's loop for the next occurrence asks this of every candidate, and nothing
+// else in that loop can be counted from outside. Walks are synchronous, so one count does.
+const iterating = ICAL.RecurIterator.prototype as unknown as { check_contracting_rules: () => boolean };
+const isOccurrence = iterating.check_contracting_rules;
+iterating.check_contracting_rules = function (this: unknown) {
+  const yes = isOccurrence.call(this);
+  if (yes) missesInARow = 0;
+  else if (++missesInARow > MAX_MISSES_IN_A_ROW || ++misses > MAX_MISSES) throw new TooSparse();
+  return yes;
+};
+
 /** The end of a series that never ends, for indexing: the last time a JavaScript Date can hold. */
 export const NEVER = 8_640_000_000_000_000;
 const DAY = 86_400_000;
@@ -187,9 +209,10 @@ function lengthOf(times: { start: Moment; end: Moment }, reader: string): number
 /**
  * Walks a series' occurrences in order (changed ones as the rule has them), calling
  * `each` until it says stop. With `ruleOnly`, the dates left out are walked too: a rule's
- * COUNT counts them (RFC 5545 3.8.5.3).
+ * COUNT counts them (RFC 5545 3.8.5.3). True if it gave up before the series ended: at
+ * MAX_OCCURRENCES, or on a rule with too few occurrences among its days (MAX_MISSES).
  */
-function walk(root: Component, reader: string, each: (key: string, start: Moment, end: Moment) => boolean | void, ruleOnly = false) {
+function walk(root: Component, reader: string, each: (key: string, start: Moment, end: Moment) => boolean | void, ruleOnly = false): boolean {
   const master = masterEvent(root)!;
   const times = eventTimes(master, root)!;
   const frame = startFrame(master, root);
@@ -203,12 +226,20 @@ function walk(root: Component, reader: string, each: (key: string, start: Moment
   const onlyOn = rules.length === 1 && rules[0].freq === "YEARLY" && !Object.values(rules[0].parts as Record<string, unknown[]>).some((v) => v?.length)
     ? `${String(first.month).padStart(2, "0")}-${String(first.day).padStart(2, "0")}`
     : null;
-  const it = new ICAL.Event(copy).iterator();
-  for (let n = 0, t: Time | undefined; n < MAX_OCCURRENCES && (t = it.next()); n++) {
-    if (onlyOn && timeWall(t).slice(5, 10) !== onlyOn) continue;
-    const start = momentIn(t, frame);
-    if (each(keyOf(t), start, after(start, length)) === false) return;
+  misses = missesInARow = 0;
+  try {
+    const it = new ICAL.Event(copy).iterator();
+    for (let n = 0, t: Time | undefined; (t = it.next()); n++) {
+      if (n >= MAX_OCCURRENCES) return true;
+      if (onlyOn && timeWall(t).slice(5, 10) !== onlyOn) continue;
+      const start = momentIn(t, frame);
+      if (each(keyOf(t), start, after(start, length)) === false) return false;
+    }
+  } catch (err) {
+    if (err instanceof TooSparse) return true;
+    throw err;
   }
+  return false;
 }
 
 /** The occurrences of an event in a window, each with the VEVENT that describes it, in order. */
@@ -291,13 +322,11 @@ export function seriesSpan(root: Component, reader = "UTC"): { start: number; en
     const rules = master.getAllProperties("rrule").map((p) => p.getFirstValue() as Recur);
     if (rules.some((r) => !r.isFinite())) end = NEVER;
     else {
-      let n = 0;
-      walk(root, reader, (_k, s, e) => {
+      const cut = walk(root, reader, (_k, s, e) => {
         end = Math.max(end, msOf(e));
         start = Math.min(start, msOf(s));
-        n++;
       });
-      if (n >= MAX_OCCURRENCES) end = NEVER;
+      if (cut) end = NEVER;
     }
     for (const e of root.getAllSubcomponents("vevent")) {
       const own = e.hasProperty("recurrence-id") ? eventTimes(e, root) : null;

@@ -174,6 +174,17 @@ describe.each(ENGINES)("invitations on $name", ({ url }) => {
     await expect(actOnInvitation(rt, creds, await partOf(ics("REQUEST", { seq: 1 }), "REQUEST"), "accepted", null)).rejects.toThrow(/newer version/);
   });
 
+  it("lets only a message naming the kept event's organiser change or remove it", async () => {
+    await actOnInvitation(rt, creds, await partOf(ics("REQUEST"), "REQUEST"), "accepted", null);
+    const kept = await state().selectFrom("events").select("ics").executeTakeFirstOrThrow();
+    const asMallory = (text: string) => text.replace("ORGANIZER;CN=Ann Lee:mailto:ann@elsewhere.test", "ORGANIZER;CN=Mallory:mailto:mallory@elsewhere.test");
+    const refused = /isn't from the organiser/;
+    await expect(actOnInvitation(rt, creds, await partOf(asMallory(ics("REQUEST", { seq: 2 })), "REQUEST"), "update", null)).rejects.toThrow(refused);
+    await expect(actOnInvitation(rt, creds, await partOf(asMallory(ics("REQUEST", { seq: 2 })), "REQUEST"), "accepted", null)).rejects.toThrow(refused);
+    await expect(actOnInvitation(rt, creds, await partOf(asMallory(ics("CANCEL", { seq: 2, status: "CANCELLED" })), "CANCEL"), "remove", null)).rejects.toThrow(refused);
+    expect(await state().selectFrom("events").select("ics").execute()).toEqual([kept]);
+  });
+
   it("removes a cancelled event, adds a file's event, and won't answer for someone not invited", async () => {
     await actOnInvitation(rt, creds, await partOf(ics("REQUEST"), "REQUEST"), "tentative", null);
     const cancel = await partOf(ics("CANCEL", { seq: 1, status: "CANCELLED" }), "CANCEL");

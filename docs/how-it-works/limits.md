@@ -74,6 +74,7 @@ Limits built into Viauna. The ones you can change are settings: see
 | Repeat every | 1 to 999 days, weeks, months or years |
 | Repeat so many times | 1 to 9,999 |
 | Occurrences worked out | 50,000 from the first |
+| Days a repeat rule passes over looking for its next occurrence | 5,000 in a row, 30,000 for one event; then the series ends there (a rule for 30 February has none) |
 | A rule made in another app | 2,000 characters |
 | One import | 20 MB and 10,000 events |
 | One event | 1 MB as iCalendar |

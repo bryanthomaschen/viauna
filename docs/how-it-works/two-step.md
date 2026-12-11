@@ -55,6 +55,11 @@ code, and the first code from the app both proves the setup and finishes the sig
 admin without it set up is asked to turn it on in Settings before the admin page opens.
 Sessions made before it was required carry on; it applies from the next sign-in.
 
+A login written in another case (`Ann@example.com`) is the same mailbox to most mail
+servers, so Viauna signs it in to the account that mailbox already has, with its two-step
+sign-in: it tries the password with that account's login, and only a mail server that
+refuses (one that tells the two apart) gets a second account.
+
 ## What's kept
 
 In the state store, for each mailbox with two-step sign-in on: its encrypted secret, when

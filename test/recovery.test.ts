@@ -318,6 +318,19 @@ describe("an admin's reset link", () => {
     ]);
   });
 
+  it("is for the mailbox with that login, not one that typed its address at sign-in", async () => {
+    // Mallory signed in to her own mailbox, giving Dave's address beside her login.
+    const imap = endpointKey(config.imap!);
+    await state().insertInto("accounts").values({ login: "mallory@example.test", email: "dave@example.test", imap, imap_hash: sha256(imap), smtp: "{}", settings: "{}", created_at: Date.now() }).execute();
+    const link = await recovery.createResetLink(ann, { address: "dave@example.test" });
+    await recovery.finishReset({ token: link.path.slice("/reset#".length), password: "dave picks this" }, { ip });
+    expect(resets().map((r) => r.login)).toEqual(["dave@example.test"]);
+    expect(await recovery.adminTarget("dave@example.test")).toMatchObject({ login: "dave@example.test" });
+    // An account whose login isn't an address is still found by the address it gave.
+    await state().insertInto("accounts").values({ login: "erin", email: "erin@example.test", imap, imap_hash: sha256(imap), smtp: "{}", settings: "{}", created_at: Date.now() }).execute();
+    expect(await recovery.adminTarget("erin@example.test")).toMatchObject({ login: "erin" });
+  });
+
   it("isn't made where passwords can't be reset", async () => {
     backend(["changePassword"]);
     await expect(recovery.createResetLink(ann, { address: "carol@example.test" })).rejects.toThrow(/can't be reset here/);

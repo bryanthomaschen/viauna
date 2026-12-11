@@ -1,7 +1,7 @@
 // Sign-in is the mailbox's own IMAP login — Viauna has no user database of its own.
 // A browser session can hold several mailboxes (Gmail's account switcher), each
 // proven with its own password at sign-in.
-import type { Transaction } from "kysely";
+import { type Transaction, sql } from "kysely";
 import { type Endpoint, type Security, config, endpointKey, setting } from "./config.ts";
 import {
   type Credentials,
@@ -174,6 +174,31 @@ async function resolveEndpoints(input: SignInInput): Promise<{ imap: Endpoint; s
   return { imap: config.imap, smtp: config.smtp };
 }
 
+/**
+ * The login an account on this mail server already has that differs from the one typed
+ * only in case, if there is one to prefer: most mail servers (Dovecot, by default) read
+ * Ann@example.com and ann@example.com as one mailbox, and accounts here are told apart
+ * by login exactly. One with two-step sign-in on comes first, so a login in another case
+ * can't go round it; then the login as typed, if it has an account; then the oldest.
+ */
+async function knownLogin(login: string, imap: Endpoint): Promise<string | null> {
+  const lower = login.toLowerCase();
+  const onServer = state()
+    .selectFrom("accounts as a")
+    .leftJoin("two_step as t", "t.account_id", "a.id")
+    .select(["a.login", "t.secret"])
+    .where("a.imap_hash", "=", sha256(endpointKey(imap)))
+    .orderBy("a.id");
+  // Every state store lowers ASCII letters the same way. Others they don't (SQLite leaves
+  // them), so a login with any is compared here, among the accounts with two-step on.
+  const ascii = /^[\x00-\x7f]*$/.test(lower);
+  const rows = ascii
+    ? await onServer.where(sql<string>`lower(a.login)`, "=", lower).execute()
+    : await onServer.where((eb) => eb.or([eb("t.secret", "is not", null), eb("a.login", "=", login)])).execute();
+  const same = rows.filter((r) => r.login.toLowerCase() === lower);
+  return (same.find((r) => r.secret) ?? same.find((r) => r.login === login) ?? same[0])?.login ?? null;
+}
+
 export async function signIn(
   input: SignInInput,
   existing: AuthContext | null,
@@ -181,7 +206,7 @@ export async function signIn(
 ): Promise<SignInResult> {
   const email = String(input.email ?? "").trim().toLowerCase();
   const password = String(input.password ?? "");
-  const login = String(input.username ?? "").trim() || email;
+  let login = String(input.username ?? "").trim() || email;
   if (!/^[^\s@]+@[^\s@]+$/.test(email) || !password) {
     return { ok: false, status: 400, error: "Enter your email address and password." };
   }
@@ -232,6 +257,20 @@ export async function signIn(
   giveBack(loginKey);
   giveBack(dayKey);
   giveBack(`ip:${meta.ip}`);
+
+  // The same mailbox under a login written in another case is the account it already
+  // has, with its two-step sign-in, not a new one without.
+  const known = await knownLogin(login, endpoints.imap);
+  if (known && known !== login) {
+    const same = await verifyLogin(endpoints.imap, { user: known, pass: password });
+    if (same.ok) {
+      login = known;
+      creds.user = known;
+    } else if (same.reason !== "auth") {
+      return { ok: false, status: 502, error: same.message };
+    }
+    // Refused: a mail server that tells the two apart, so they are two mailboxes.
+  }
 
   const who: WaitingAccount = { login, email, imap: endpointKey(endpoints.imap), smtp: endpointKey(endpoints.smtp) };
   const second = await secondStepFor({ login, imap: endpoints.imap });

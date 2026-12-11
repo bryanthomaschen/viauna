@@ -208,6 +208,22 @@ describe("signing in", () => {
     expect(await auth.finishSignIn({ token: next.twoStep.token, code: codeFor(key, 1) }, null, meta)).toMatchObject({ ok: false, status: 401 });
   });
 
+  it("asks for it whatever case the login is written in, and makes no second account", async () => {
+    const email = fresh();
+    await withTwoStep(email);
+    const shouted = email.toUpperCase();
+    for (const input of [{ email, username: shouted, password: "pass" }, { email: shouted, username: shouted.replace("ANN", "Ann"), password: "pass" }]) {
+      const waiting = await auth.signIn(input, null, meta);
+      expect(waiting).toMatchObject({ ok: true, twoStep: { kind: "code" } });
+    }
+    expect(await state().selectFrom("accounts").select("login").execute()).toEqual([{ login: email }]);
+    // A mailbox without it keeps one account too, under the login it first signed in with.
+    const plain = fresh();
+    await signedIn(plain);
+    expect(await auth.signIn({ email: plain, username: plain.toUpperCase(), password: "pass" }, null, meta)).toMatchObject({ ok: true, index: 0 });
+    expect((await state().selectFrom("accounts").select("login").execute()).map((r) => r.login).sort()).toEqual([email, plain].sort());
+  });
+
   it("never holds a sign-in whose password was wrong", async () => {
     const { account } = await withTwoStep(fresh());
     expect(await auth.signIn({ email: account.email, password: "wrong" }, null, meta)).toMatchObject({ ok: false, status: 401 });

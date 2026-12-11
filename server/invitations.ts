@@ -333,6 +333,19 @@ function withOccurrence(kept: Component, incoming: Component): Component {
   return root;
 }
 
+/**
+ * A message may change an event already in the calendar only if it names the organiser
+ * the kept event has: otherwise anyone who knows an event's UID (every guest does) could
+ * send a new version or a cancellation of it. That the message really is from that
+ * organiser is the mail server's to judge (SPF, DKIM, DMARC), as for any mail.
+ */
+function mustBeFromItsOrganizer(incoming: Component, kept: Component | null) {
+  const has = kept && peopleOf(masterEvent(kept)!).organizer?.address;
+  if (has && peopleOf(masterEvent(incoming)!).organizer?.address !== has) {
+    throw new CalendarError("This message isn't from the organiser of the event in your calendar, so it can't change it.");
+  }
+}
+
 export type InvitationAction = "accepted" | "declined" | "tentative" | "add" | "update" | "remove" | "apply-reply";
 
 /**
@@ -353,6 +366,7 @@ export async function actOnInvitation(rt: AccountRuntime, creds: Credentials, pa
   if (action === "accepted" || action === "declined" || action === "tentative") {
     if (itip.method !== "REQUEST") throw new CalendarError("Only an invitation can be answered.");
     if (!myAttendee(masterEvent(itip.root)!, me)) throw new CalendarError("You aren't on its guest list, so you can't answer it. Add it to your calendar instead.");
+    mustBeFromItsOrganizer(itip.root, kept);
     if (kept && SEQ(masterEvent(itip.root)!) < SEQ(masterEvent(kept)!)) throw new CalendarError("There's a newer version of this invitation. Answer that one.");
     let root = occurrenceOf(itip.root) && kept ? withOccurrence(kept, itip.root) : merged(itip.root, kept, me);
     if (!kept) root = withUsualReminders(root, await getSettings(accountId));
@@ -374,6 +388,7 @@ export async function actOnInvitation(rt: AccountRuntime, creds: Credentials, pa
   if (action === "update") {
     if (!kept || !row) throw new CalendarError("It isn't in your calendar.");
     if (itip.method === "PUBLISH" || itip.method === "REQUEST") {
+      mustBeFromItsOrganizer(itip.root, kept);
       if (SEQ(masterEvent(itip.root)!) < SEQ(masterEvent(kept)!)) throw new CalendarError("Your calendar has a newer version.");
       await keepEvent(accountId, occurrenceOf(itip.root) ? withOccurrence(kept, itip.root) : merged(itip.root, kept, me), { id: row.id });
       return { sent: false };
@@ -383,6 +398,7 @@ export async function actOnInvitation(rt: AccountRuntime, creds: Credentials, pa
   if (action === "remove") {
     if (itip.method !== "CANCEL") throw new CalendarError("Only a cancelled event is removed from here.");
     if (!row) return { sent: false };
+    mustBeFromItsOrganizer(itip.root, kept);
     const occurrence = occurrenceOf(itip.root);
     await deleteEvent(accountId, row.id, occurrence ?? undefined, occurrence ? "this" : undefined);
     return { sent: false };

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { type EventFields, fieldsOf, masterEvent, parseCalendar, serialize } from "../server/icalendar.ts";
 import {
   NEVER,
+  representative,
   type RepeatRule,
   deleteFrom,
   editEvent,
@@ -80,6 +81,20 @@ describe("repeating events", () => {
       ...vevent("DTSTART;TZID=W. Europe Standard Time:20260323T090000", "DTEND;TZID=W. Europe Standard Time:20260323T100000", "RRULE:FREQ=WEEKLY;COUNT=2"),
     );
     expect(starts(text)).toEqual(["2026-03-23T08:00", "2026-03-30T07:00"]);
+  });
+
+  it("give up on a rule with no occurrences, which the library would look for to the year 10000", () => {
+    const began = Date.now();
+    for (const rule of ["FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30", "FREQ=HOURLY;BYMONTH=2;BYMONTHDAY=31", "FREQ=SECONDLY;BYMONTH=2;BYMONTHDAY=30", "FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30;COUNT=3"]) {
+      const root = parseCalendar(ics(...vevent("DTSTART:20260105T090000Z", "DTEND:20260105T093000Z", `RRULE:${rule}`)));
+      expect(starts(root)).toEqual([]);
+      expect(representative(root, Date.now(), LONDON)).toBeNull();
+      expect(seriesSpan(root).end).toBe(NEVER);
+    }
+    expect(Date.now() - began).toBeLessThan(5000);
+    // One that's only rare still has its occurrences: every 29 February.
+    const leap = parseCalendar(ics(...vevent("DTSTART:20240229T090000Z", "DTEND:20240229T093000Z", "RRULE:FREQ=DAILY;BYMONTH=2;BYMONTHDAY=29;COUNT=3")));
+    expect(starts(leap).map((d) => String(d).slice(0, 10))).toEqual(["2024-02-29", "2028-02-29", "2032-02-29"]);
   });
 
   it("find a window's occurrences without walking a series that never ends past it", () => {
