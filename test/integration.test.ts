@@ -138,9 +138,9 @@ describe.skipIf(!enabled)("against a real IMAP server", { timeout: 30_000 }, () 
   it("lets a message load from us only its own pictures", async () => {
     const list = (await call("GET", "/api/u/0/threads?view=inbox")).json;
     const m = (await call("GET", `/api/u/0/threads/${list.threads[0].id}?view=inbox`)).json.messages[0];
-    // Its policy names this mailbox's messages, not everything at our address.
-    const res = await app.request(`/api/u/0/messages/${m.mailboxId}/${m.uid}`, { headers: { Cookie: cookie, Host: "mail.example.test" } });
-    expect(((await res.json()) as any).html).toContain("img-src mail.example.test/api/u/0/messages/ data:;");
+    // Its policy names this mailbox's messages at PUBLIC_URL's host, not everything there.
+    const shown = (await call("GET", `/api/u/0/messages/${m.mailboxId}/${m.uid}`)).json;
+    expect(shown.html).toContain("img-src localhost/api/u/0/messages/ data:;");
     // And what a message's CSS asks for as a picture is answered only where pictures are.
     const as = (path: string, dest: string) => app.request(path, { headers: { Cookie: cookie, "Sec-Fetch-Dest": dest } });
     expect((await as("/api/session", "image")).status).toBe(404);
