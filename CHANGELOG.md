@@ -9,7 +9,11 @@ its notes before moving to it. A patch release (0.2.0 to 0.2.1) only fixes thing
 
 ## Unreleased
 
-### Changed
+## 0.9.2 - 2026-12-18
+
+One fix: a simpler sign-in page. Nothing to set or change when updating.
+
+### Fixed
 
 - **The sign-in page no longer has a note about how your password is kept** ("Your
   password is encrypted and only usable with this browser's session"). It answered a
