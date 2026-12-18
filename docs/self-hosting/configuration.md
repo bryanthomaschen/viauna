@@ -43,7 +43,7 @@ Settings that are on or off take `true` or `false`, `1` or `0`, `yes` or `no`, `
 | `PUBLIC_URL` | — | The address people use, such as `https://webmail.example.com`. Requests that change anything must come from this origin. Strongly recommended; without it, the origin's host must match the request's `Host` header. |
 | `TRUST_PROXY` | `false` | Trust `X-Forwarded-For` and `X-Forwarded-Host` from one reverse proxy in front of Viauna. The last `X-Forwarded-For` entry is taken as the client. |
 | `SECURE_COOKIES` | on, unless `PUBLIC_URL` starts with `http://` | Mark cookies `Secure`. |
-| `APP_NAME` | `Viauna` | **Live.** Shown in the title bar and on the sign-in page. |
+| `APP_NAME` | `Viauna` | **Live.** Shown in the header, the browser's tab, the sign-in pages and an app installed on a phone. The sign-in pages still name the Viauna version it runs. |
 | `LINKS` | none | **Live.** Links in the apps menu (the four squares, top right), each for everyone or only in admins' mailboxes, opening in a new tab: your mail server's own pages, a help page. Easiest set on the admin page; in the environment, as JSON: `[{"label": "Mail settings", "url": "https://mail.example.com/admin", "for": "everyone"}, {"label": "Mail admin", "url": "https://mail.example.com/admin/domain", "for": "admins"}]`. At most 20; web addresses only. |
 | `HOST`, `PORT` | `0.0.0.0`, `3000` in the image | Where to listen. Outside Docker the default host is `127.0.0.1`. |
 

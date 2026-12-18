@@ -17,6 +17,7 @@ function adapt(table: (typeof STATE_TABLES)[number], row: Record<string, unknown
     return { ...row, imap_hash: row.imap_hash ?? sha256(String(row.imap)), settings: row.settings ?? "{}" };
   }
   if (table === "session_accounts") return { ...row, credential: Buffer.from(row.credential as Uint8Array) };
+  if (table === "instance_files") return { ...row, data: Buffer.from(row.data as Uint8Array) };
   return row;
 }
 

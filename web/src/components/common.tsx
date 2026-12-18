@@ -8,9 +8,28 @@ import { api } from "../lib/api";
 import { avatarColor, initial } from "../lib/format";
 import { folderPath, navigate } from "../lib/router";
 import { dismissToast, prefs, toast, toasts } from "../lib/store";
-import type { Address, Label, Mailbox } from "../lib/types";
+import type { Address, AppConfig, Label, Mailbox } from "../lib/types";
 import { MOD_KEY } from "./CommandMenu";
 import { CALENDAR_SHORTCUTS, SHORTCUTS } from "./shortcuts";
+
+/** Viauna's own site, linked wherever the page names the software it runs. */
+export const PROJECT_URL = "https://bryanthomaschen.github.io/viauna/";
+
+/** The server's icon: its own if an admin gave it one (by version, so a new one shows at once), else Viauna's. */
+export const iconSrc = (config: AppConfig | undefined) => (config?.icon ? `/icon?v=${config.icon}` : "/icon");
+
+/** The foot of the sign-in pages: the server's name if it has its own, then Viauna, its version and licence, linked. */
+export function ProductFoot({ config }: { config: AppConfig | undefined }) {
+  const appName = config?.appName ?? "Viauna";
+  return (
+    <div className="login-foot">
+      {appName !== "Viauna" && <>{appName} · </>}
+      <a href={PROJECT_URL} target="_blank" rel="noopener noreferrer">Viauna{config?.version ? ` v${config.version}` : ""}</a>
+      {" "}· open-source webmail ·{" "}
+      <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer">AGPL-3.0</a>
+    </div>
+  );
+}
 
 export function Avatar({ person, size = 40 }: { person: Address | undefined; size?: number }) {
   const seed = person?.address ?? "?";

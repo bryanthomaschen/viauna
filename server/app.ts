@@ -114,6 +114,7 @@ import {
 } from "./recovery.ts";
 import { PushError, addSubscription, pushTo, removeSubscription, vapidPublicKey } from "./push.ts";
 import { signOutBrowser, signOutOtherBrowsers, signedInBrowsers } from "./browsers.ts";
+import { ICON_BYTES, IconError, iconFile, iconInfo, manifest, resetIcon, setIcon } from "./branding.ts";
 import { type Notice, reminderEvents } from "./reminders.ts";
 import { emailReminders } from "./sender.ts";
 import { accountSettingsEvents, getSettings, isTrustedSender, noteSeenZone, trustSender, updateSettings } from "./settings.ts";
@@ -249,6 +250,7 @@ export function createApp() {
     if (err instanceof ContactError) return c.json({ error: err.message }, err.status as 400);
     if (err instanceof FilterError) return c.json({ error: err.message, ...(err.needsPassword ? { needsPassword: true } : {}) }, err.status as 400);
     if (err instanceof IdentityError) return c.json({ error: err.message }, err.status);
+    if (err instanceof IconError) return c.json({ error: err.message }, err.status);
     if (err instanceof RecoveryError || err instanceof TwoStepError) return c.json({ error: err.message }, err.status);
     if (err instanceof CalendarError) return c.json({ error: err.message }, err.status as 400);
     if (err instanceof FeedError || err instanceof PushError) return c.json({ error: err.message }, 400);
@@ -306,6 +308,8 @@ export function createApp() {
       recovery: await recoveryOffered(),
       // New passwords are checked against known breaches.
       breachCheck: setting("passwordBreachCheck"),
+      // The server's own icon, if an admin gave it one: its version, for /icon?v= (branding.ts).
+      icon: (await iconInfo())?.hash.slice(0, 16) ?? null,
     }),
   );
 
@@ -1217,6 +1221,7 @@ export function createApp() {
     c.json({
       you: c.get("sa").account.login,
       settings: await describeSettings(),
+      icon: await iconInfo(),
       changes: await recentChanges(),
       server: serverFacts(),
       // Reset links can be made: the backend can set a password without the current one.
@@ -1259,6 +1264,17 @@ export function createApp() {
     const result = await changeSettings(body, c.get("sa").account.login);
     if ("error" in result) return c.json(result, 400);
     return c.json({ changed: result.changed, settings: await describeSettings(), changes: await recentChanges() });
+  });
+
+  // The server's own icon, in place of Viauna's (branding.ts): a square PNG.
+  admin.put("/icon", async (c) => {
+    if (Number(c.req.header("content-length") ?? 0) > ICON_BYTES) throw new IconError("The icon can be at most 1 MB.", 413);
+    const icon = await setIcon(new Uint8Array(await c.req.arrayBuffer()), c.get("sa").account.login);
+    return c.json({ icon, changes: await recentChanges() });
+  });
+  admin.delete("/icon", async (c) => {
+    await resetIcon(c.get("sa").account.login);
+    return c.json({ icon: null, changes: await recentChanges() });
   });
 
   app.route("/api/admin/:a", admin);
@@ -1398,6 +1414,40 @@ export function createApp() {
       },
     }),
   );
+  // The server's own icon, if an admin gave it one (branding.ts), wherever Viauna's is asked
+  // for, and the manifest named with APP_NAME. Checked again on every load (ETag), so a new
+  // icon shows at the next one.
+  const ownIcon = async (c: Context<Env>) => {
+    const icon = await iconFile();
+    if (!icon) return null;
+    const etag = `"${icon.hash.slice(0, 32)}"`;
+    // A picture, never a page: nothing in it runs even if it's opened by itself.
+    const headers = { "Content-Type": "image/png", "Cache-Control": "no-cache", ETag: etag, "Content-Security-Policy": "sandbox; default-src 'none'" };
+    if (c.req.header("if-none-match") === etag) return new Response(null, { status: 304, headers });
+    return new Response(new Uint8Array(icon.data), { headers });
+  };
+  // In the page and the browser's tab.
+  app.get("/icon", async (c) => {
+    const own = await ownIcon(c);
+    if (own) return own;
+    const file = path.join(webRoot, "favicon.svg");
+    if (!fs.existsSync(file)) return c.redirect("/favicon.svg"); // `npm run dev`, where Vite has it
+    return c.body(fs.readFileSync(file), 200, { "Content-Type": "image/svg+xml", "Cache-Control": "no-cache" });
+  });
+  // On a phone's home screen and in notifications; /icon.png is only the server's own.
+  for (const name of ["/icon.png", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"]) {
+    app.get(name, async (c, next) => {
+      const own = await ownIcon(c);
+      if (own) return own;
+      if (name === "/icon.png") return c.notFound();
+      await next();
+    });
+  }
+  app.get("/manifest.webmanifest", async (c, next) => {
+    const file = path.join(webRoot, "manifest.webmanifest");
+    if (!fs.existsSync(file)) return next();
+    return c.body(manifest(fs.readFileSync(file, "utf8"), await iconInfo()), 200, { "Content-Type": "application/manifest+json", "Cache-Control": "no-cache" });
+  });
   app.use(
     "*",
     serveStatic({

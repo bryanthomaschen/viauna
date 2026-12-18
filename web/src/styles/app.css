@@ -497,6 +497,12 @@ kbd { font-family: inherit; font-size: 12px; padding: 1px 6px; border-radius: 4p
 .identity-act .identity-code { flex: 0 1 140px; letter-spacing: 1px; }
 .identity-tools { display: flex; margin: -10px -8px 0 0; }
 .add-identity { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; }
+/* The server's icon wherever the page shows it: rounded as a phone rounds it, so a full
+   square PNG (best on phones) looks the same as Viauna's own, which is drawn rounded. */
+.app-icon { border-radius: 22%; }
+/* Admin page > Appearance > Icon: the server's own picture, or Viauna's. */
+.admin-icon { display: flex; align-items: center; gap: 12px; }
+.admin-icon img { flex: none; border-radius: 22%; }
 /* Where you're signed in (Settings > Accounts): one row per browser, as Send mail as lays them out. */
 .browsers .identity-who .chip { margin-left: 8px; vertical-align: 1px; }
 /* Recovery (Settings > Accounts): a recovery address, and backup codes. */

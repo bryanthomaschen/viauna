@@ -4,6 +4,7 @@
 // line, another instance) is announced (settings-bus.ts) and re-read at once. A setting
 // given in the environment wins and can't be changed here. Every change is recorded in
 // admin_log, with who made it, for the admin page's list of recent changes.
+import { ICON_SETTING } from "./branding.ts";
 import {
   type Endpoint,
   type LdapTarget,
@@ -205,7 +206,7 @@ export async function recentChanges(limit = 25): Promise<ChangeRecord[]> {
       at: r.at,
       actor: r.actor,
       setting: r.setting,
-      label: def?.label ?? r.setting,
+      label: def?.label ?? (r.setting === ICON_SETTING ? "Icon" : r.setting),
       env: def?.env ?? r.setting,
       oldValue: json(r.old_value),
       newValue: json(r.new_value),

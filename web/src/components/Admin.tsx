@@ -6,16 +6,16 @@
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Lock, Plus, ShieldCheck, Trash2 } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { ui } from "../lib/account";
 import { ApiError, api } from "../lib/api";
-import { refreshSettings } from "../lib/config";
+import { refreshSettings, useConfig } from "../lib/config";
 import { useLiveUpdates } from "../lib/live";
 import { longDate } from "../lib/format";
 import { navigate } from "../lib/router";
 import { toast } from "../lib/store";
-import type { AdminData, AdminSetting, Link, MailboxInfo, ServerFacts, SessionAccount, SettingValue } from "../lib/types";
-import { Dialogs, IconButton, Toasts } from "./common";
+import type { AdminChange, AdminData, AdminSetting, IconInfo, Link, MailboxInfo, ServerFacts, SessionAccount, SettingValue } from "../lib/types";
+import { Dialogs, IconButton, PROJECT_URL, Toasts, iconSrc } from "./common";
 
 type Save = (patch: Record<string, SettingValue | null>) => Promise<boolean>;
 
@@ -23,6 +23,7 @@ const noThread = () => {};
 
 export function AdminPage({ account, accounts, appName }: { account: number; accounts: SessionAccount[]; appName: string }) {
   const query = useQuery({ queryKey: ["admin", account], queryFn: () => api.admin(account), retry: false });
+  const config = useConfig().data;
   // Changes made elsewhere (another admin, the command line) show up here too.
   useLiveUpdates(useQueryClient(), accounts.length, noThread);
   useEffect(() => {
@@ -35,7 +36,7 @@ export function AdminPage({ account, accounts, appName }: { account: number; acc
         <header className="admin-bar">
           <IconButton label="Back to mail" onClick={() => navigate(`/u/${account}/inbox`)}><ArrowLeft size={22} /></IconButton>
           <div className="brand">
-            <img src="/favicon.svg" alt="" />
+            <img className="app-icon" src={iconSrc(config)} alt="" />
             <span>{appName} <b>Admin</b></span>
           </div>
           {query.data && <div className="who">Signed in as {query.data.you}</div>}
@@ -370,6 +371,7 @@ function AdminSettings({ account, data }: { account: number; data: AdminData }) 
           {data.settings.filter((s) => s.section === section).map((s) => (
             <SettingRow key={s.key} s={s} save={save} data={data} />
           ))}
+          {section === "Appearance" && <IconSetting account={account} data={data} />}
         </section>
       ))}
       <section>
@@ -387,6 +389,58 @@ function AdminSettings({ account, data }: { account: number; data: AdminData }) 
         <Changes data={data} />
       </section>
     </>
+  );
+}
+
+/** Appearance > Icon: the server's own picture in place of Viauna's, a square PNG (branding.ts on the server). */
+function IconSetting({ account, data }: { account: number; data: AdminData }) {
+  const client = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const icon = data.icon;
+  const run = async (action: () => Promise<{ icon: IconInfo | null; changes: AdminChange[] }>, done: string) => {
+    setBusy(true);
+    try {
+      const r = await action();
+      client.setQueryData<AdminData>(["admin", account], (d) => d && { ...d, icon: r.icon, changes: r.changes });
+      refreshSettings(client);
+      toast(done);
+    } catch (err) {
+      toast((err as Error).message, { error: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="setting">
+      <div className="name">
+        Icon
+        <small>Shown beside the name, in the browser's tab, on notifications and on a phone's home screen. A square PNG, at most 1 MB: 512×512 pixels is best.</small>
+      </div>
+      <div className="options">
+        <div className="admin-icon">
+          <img src={icon ? `/icon?v=${icon.hash.slice(0, 16)}` : "/icon"} alt="" width={64} height={64} />
+          <div className="setting-source">
+            {icon ? `Your own, ${icon.width}×${icon.height} pixels, set by ${icon.updatedBy} on ${longDate(icon.updatedAt)}.` : "Viauna's own."}
+          </div>
+        </div>
+        <div className="recovery-buttons">
+          <label className={`btn btn-outline${busy ? " disabled" : ""}`}>
+            {icon ? "Upload another" : "Upload a PNG"}
+            <input type="file" accept="image/png" hidden disabled={busy}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void run(() => api.setIcon(account, file), "Icon saved. Pages show it as they next load.");
+              }} />
+          </label>
+          {icon && (
+            <button type="button" className="btn btn-text" disabled={busy} onClick={() => void run(() => api.resetIcon(account), "Viauna's icon is back.")}>
+              Use Viauna's
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -627,8 +681,8 @@ function ListControl({ s, save, locked, you, imap }: { s: AdminSetting; save: Sa
 }
 
 function Facts({ server }: { server: ServerFacts }) {
-  const rows: [string, string, string | null][] = [
-    ["Version", server.version, null],
+  const rows: [string, ReactNode, string | null][] = [
+    ["Version", <a href={PROJECT_URL} target="_blank" rel="noopener noreferrer">Viauna {server.version}</a>, null],
     ["Mail server (IMAP)", server.imap ?? "Not set: people must enter their own", "IMAP_HOST"],
     ["Sending (SMTP)", server.smtp ?? "Not set", "SMTP_HOST"],
     ["State store", server.database, "DATABASE_URL"],

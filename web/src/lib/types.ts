@@ -260,6 +260,8 @@ export interface AppConfig {
   recovery: { offered: boolean; email: boolean; codes: boolean };
   /** New passwords are checked against known data breaches. */
   breachCheck: boolean;
+  /** The server's own icon's version, if an admin gave it one (null: Viauna's). */
+  icon: string | null;
 }
 
 /** A mailbox's recovery: its address, and its backup codes (Settings > Accounts). */
@@ -492,9 +494,21 @@ export interface ServerFacts {
   sender: string | null;
 }
 
+/** The server's own icon (admin page > Appearance). */
+export interface IconInfo {
+  width: number;
+  height: number;
+  bytes: number;
+  hash: string;
+  updatedAt: number;
+  updatedBy: string;
+}
+
 export interface AdminData {
   you: string;
   settings: AdminSetting[];
+  /** The server's own icon; null while it's Viauna's. */
+  icon: IconInfo | null;
   changes: AdminChange[];
   server: ServerFacts;
   /** Reset links can be made: the backend can set a password without the current one. */

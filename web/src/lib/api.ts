@@ -22,6 +22,7 @@ import type {
   TidyProposal,
   Filter,
   FiltersState,
+  IconInfo,
   Vacation,
   Conversation,
   AuthenticatorSetup,
@@ -248,6 +249,9 @@ export const api = {
   deleteLabel: (a: number, keyword: string) => request("DELETE", `${u(a)}/labels/${encodeURIComponent(keyword)}`),
 
   admin: (a: number) => request<AdminData>("GET", `/api/admin/${a}`),
+  setIcon: (a: number, png: Blob) =>
+    request<{ icon: IconInfo; changes: AdminChange[] }>("PUT", `/api/admin/${a}/icon`, png, { "Content-Type": "image/png" }),
+  resetIcon: (a: number) => request<{ icon: null; changes: AdminChange[] }>("DELETE", `/api/admin/${a}/icon`),
   resetLink: (a: number, address: string) =>
     request<{ path: string; email: string; expiresAt: number; changes: AdminChange[] }>("POST", `/api/admin/${a}/reset-link`, { address }),
   mailbox: (a: number, address: string) => request<MailboxInfo>("GET", `/api/admin/${a}/mailbox?address=${encodeURIComponent(address)}`),

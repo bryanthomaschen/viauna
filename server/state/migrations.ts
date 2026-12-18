@@ -477,6 +477,24 @@ export function migrations(dialect: Dialect): MigrationProvider {
         await db.schema.alterTable("sessions").addColumn("last_user_agent", "varchar(300)").execute();
       },
     },
+
+    // 0.9: files an admin gave the server (branding.ts): its own icon, a square PNG, in
+    // place of Viauna's.
+    "0017_instance_files": {
+      async up(db: Kysely<any>) {
+        await table(db, "instance_files")
+          .addColumn("name", "varchar(64)", (c) => c.primaryKey())
+          .addColumn("content_type", "varchar(100)", (c) => c.notNull())
+          // Up to 1 MB: MySQL's blob holds only 64 KB.
+          .addColumn("data", dialect === "mysql" ? sql`mediumblob` : blob, (c) => c.notNull())
+          .addColumn("width", "integer", (c) => c.notNull())
+          .addColumn("height", "integer", (c) => c.notNull())
+          .addColumn("hash", "varchar(64)", (c) => c.notNull()) // sha256 of data
+          .addColumn("updated_at", "bigint", (c) => c.notNull())
+          .addColumn("updated_by", "varchar(320)", (c) => c.notNull())
+          .execute();
+      },
+    },
   };
   return { getMigrations: async () => all };
 }

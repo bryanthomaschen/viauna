@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { VERSION, type SettingValue, config, lockedBy, parseSetting, setting, settingDef } from "./config.ts";
 import { COMMAND_LINE, type SettingInfo, changeSettings, describeSettings, loadInstanceSettings, recentChanges } from "./instance.ts";
+import { IconError, describeIcon, iconInfo, resetIcon, setIcon } from "./branding.ts";
 import { quietLogs } from "./log.ts";
 import { configureSettingsBus } from "./settings-bus.ts";
 import { copyStatePending } from "./storage.ts";
@@ -23,6 +24,9 @@ const USAGE = `Usage: viauna <command>
   admin remove ADDRESS        stop a mailbox opening it
   two-step off ADDRESS        turn off a mailbox's two-step sign-in, for someone who lost
                               their authenticator app and their backup codes
+  icon                        the server's own icon, if it has one in place of Viauna's
+  icon set FILE               make a square PNG (512×512 is best) the server's icon
+  icon reset                  go back to Viauna's icon
   changes                     recent changes, newest first
   version                     the version of Viauna
 
@@ -206,6 +210,39 @@ async function twoStep(args: string[], io: Output): Promise<number> {
   return 0;
 }
 
+async function icon(args: string[], io: Output): Promise<number> {
+  const [action, file, ...rest] = args;
+  if (!action) {
+    const i = await iconInfo();
+    io.out(i ? `${describeIcon(i)}, ${Math.round(i.bytes / 1024)} KB, set by ${i.updatedBy} ${when(i.updatedAt)}` : "Viauna's own icon (none set)");
+    return 0;
+  }
+  if (action === "set" && file && !rest.length) {
+    let data: Buffer;
+    try {
+      data = fs.readFileSync(file);
+    } catch (err) {
+      io.err(`Can't read ${file}: ${(err as Error).message}`);
+      return 1;
+    }
+    try {
+      io.out(`The icon is now ${describeIcon(await setIcon(data, COMMAND_LINE))}. Browsers show it at their next page load.`);
+      return 0;
+    } catch (err) {
+      if (err instanceof IconError) {
+        io.err(err.message);
+        return 1;
+      }
+      throw err;
+    }
+  }
+  if (action === "reset" && !file) {
+    io.out((await resetIcon(COMMAND_LINE)) ? "The icon is Viauna's again." : "The icon is already Viauna's.");
+    return 0;
+  }
+  throw new UsageError();
+}
+
 export async function main(argv: string[], io: Output, where: Where = { dataDir: config.dataDir, databaseUrl: config.databaseUrl }): Promise<number> {
   const [command, ...args] = argv;
   if (!command || command === "help" || command === "--help" || command === "-h") {
@@ -216,7 +253,7 @@ export async function main(argv: string[], io: Output, where: Where = { dataDir:
     io.out(VERSION);
     return 0;
   }
-  if (!["settings", "admin", "admins", "changes", "two-step"].includes(command)) {
+  if (!["settings", "admin", "admins", "changes", "two-step", "icon"].includes(command)) {
     io.err(USAGE);
     return 2;
   }
@@ -230,6 +267,7 @@ export async function main(argv: string[], io: Output, where: Where = { dataDir:
     if (command === "settings") return await settings(args, io);
     if (command === "changes") return await changes(io);
     if (command === "two-step") return await twoStep(args, io);
+    if (command === "icon") return await icon(args, io);
     return await admins(args, io);
   } catch (err) {
     if (err instanceof UsageError) {

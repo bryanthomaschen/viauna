@@ -2,6 +2,7 @@ import { CircleAlert, CircleCheck } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { navigate } from "../lib/router";
+import { ProductFoot, iconSrc } from "./common";
 import type { AppConfig } from "../lib/types";
 
 type Step =
@@ -69,13 +70,13 @@ export function Recover({ config, signedIn }: { config: AppConfig | undefined; s
     <div className="login-page">
       <form className="login-card" onSubmit={onSubmit ?? ((e) => e.preventDefault())}>
         <div>
-          <img src="/favicon.svg" alt="" width={48} height={48} />
+          <img className="app-icon" src={iconSrc(config)} alt="" width={48} height={48} />
           <h1>{title}</h1>
           <p className="lead">{lead}</p>
         </div>
         <div className="login-form">{body}</div>
       </form>
-      <div className="login-foot">{appName}</div>
+      <ProductFoot config={config} />
     </div>
   );
 

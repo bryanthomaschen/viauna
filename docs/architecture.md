@@ -20,6 +20,7 @@ server/                Node (TypeScript, Hono)
   breach.ts            new passwords: the rules, and the breached-password check (Pwned Passwords range API)
   mailboxes.ts         closing and reopening mailboxes from the admin page, and what closing ends here
   twostep.ts           two-step sign-in: authenticator codes (TOTP), setting it up, the waiting second step, an admin turning it off
+  branding.ts          the server's own icon in place of Viauna's (a square PNG in the state store), and the manifest named with APP_NAME
   browsers.ts          the browsers signed in to a mailbox: where each signed in and was last used from, signing them out
   attempts.ts          counting attempts per address or login, for rate limits
   crypto.ts            session cookies, credential encryption, the server secret

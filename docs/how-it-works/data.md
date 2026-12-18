@@ -21,7 +21,8 @@ The **state store** (`state.db`, or your `DATABASE_URL` database) holds:
   [Sessions](./sessions.md));
 - label names and colours, and senders whose images are always shown;
 - settings changed on the admin page or with the `viauna` command, and the record of
-  changes;
+  changes; and the server's own icon, if an admin gave it one (a PNG, with its size and
+  a SHA-256 of it, which is what browsers are told to compare);
 - contacts, each as its vCard, with their address books and what's still to sync;
 - calendars, and their events, each as its iCalendar object (see
   [Calendar](./calendar.md));

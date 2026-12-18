@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 import { navigate } from "../lib/router";
 import type { AppConfig, SessionAccount, WaitingSignIn } from "../lib/types";
 import { BackupCodes } from "./BackupCodes";
+import { ProductFoot, iconSrc } from "./common";
 import { CodeInput, ScanToSetUp } from "./TwoStep";
 
 export function Login({ config, adding, accounts }: { config: AppConfig | undefined; adding: boolean; accounts: SessionAccount[] }) {
@@ -46,12 +47,7 @@ export function Login({ config, adding, accounts }: { config: AppConfig | undefi
     }
   };
 
-  const foot = (
-    <div className="login-foot">
-      {appName} {config?.version ? `v${config.version}` : ""} · open-source webmail ·{" "}
-      <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer">AGPL-3.0</a>
-    </div>
-  );
+  const foot = <ProductFoot config={config} />;
 
   if (waiting) {
     return (
@@ -60,6 +56,7 @@ export function Login({ config, adding, accounts }: { config: AppConfig | undefi
           waiting={waiting}
           adding={adding}
           appName={appName}
+          icon={iconSrc(config)}
           onRestart={() => setWaiting(null)}
           onDone={(index, codes) => (codes ? setMade({ codes, index, email: waiting.email }) : void enter(index))}
         />
@@ -73,7 +70,7 @@ export function Login({ config, adding, accounts }: { config: AppConfig | undefi
     <div className="login-page">
       <form className="login-card" onSubmit={submit}>
         <div>
-          <img src="/favicon.svg" alt="" width={48} height={48} />
+          <img className="app-icon" src={iconSrc(config)} alt="" width={48} height={48} />
           <h1>{adding ? "Add another account" : "Sign in"}</h1>
           <p className="lead">to continue to {appName}</p>
           {adding && accounts.length > 0 && (
@@ -136,10 +133,11 @@ export function Login({ config, adding, accounts }: { config: AppConfig | undefi
  * After a right password: a code from the authenticator app or a backup code; or, where
  * this server requires two-step sign-in and it isn't set up, the QR code to set it up with.
  */
-function SecondStep({ waiting, adding, appName, onRestart, onDone }: {
+function SecondStep({ waiting, adding, appName, icon, onRestart, onDone }: {
   waiting: WaitingSignIn;
   adding: boolean;
   appName: string;
+  icon: string;
   onRestart: () => void;
   onDone: (index: number, codes?: string[]) => void;
 }) {
@@ -164,7 +162,7 @@ function SecondStep({ waiting, adding, appName, onRestart, onDone }: {
   return (
     <form className="login-card" onSubmit={(e) => void submit(e)}>
       <div>
-        <img src="/favicon.svg" alt="" width={48} height={48} />
+        <img className="app-icon" src={icon} alt="" width={48} height={48} />
         <h1>{setup ? "Set up two-step sign-in" : "Two-step sign-in"}</h1>
         <p className="lead">{waiting.email}</p>
       </div>

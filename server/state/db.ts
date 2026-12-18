@@ -62,6 +62,18 @@ export interface InstanceSettingTable {
   updated_by: string;
 }
 
+/** A file an admin gave the server (branding.ts): its icon. */
+export interface InstanceFileTable {
+  name: string;
+  content_type: string;
+  data: Uint8Array;
+  width: number;
+  height: number;
+  hash: string;
+  updated_at: number;
+  updated_by: string;
+}
+
 export interface AdminLogTable {
   id: Generated<number>;
   at: number;
@@ -286,6 +298,7 @@ export interface StateSchema {
   trusted_senders: TrustedSenderTable;
   instance_settings: InstanceSettingTable;
   admin_log: AdminLogTable;
+  instance_files: InstanceFileTable;
   contacts: ContactTable;
   contact_emails: ContactEmailTable;
   contact_books: ContactBookTable;
@@ -305,7 +318,7 @@ export interface StateSchema {
 
 /** In dependency order, for copying from one store to another. */
 export const STATE_TABLES = [
-  "accounts", "sessions", "session_accounts", "labels", "trusted_senders", "instance_settings", "admin_log",
+  "accounts", "sessions", "session_accounts", "labels", "trusted_senders", "instance_settings", "admin_log", "instance_files",
   "contact_books", "contacts", "contact_emails", "contact_deletions", "contact_labels", "contact_dates", "calendars", "events", "push_subscriptions",
   "identities", "recovery_addresses", "backup_codes", "password_resets", "two_step", "pending_sign_ins",
 ] as const;

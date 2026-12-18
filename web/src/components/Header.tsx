@@ -8,10 +8,11 @@ import { useConfig } from "../lib/config";
 import { type Route, calendarPath, calendarSearchPath, folderPath, navigate } from "../lib/router";
 import { prefs } from "../lib/store";
 import { MOD_KEY } from "./CommandMenu";
-import { Avatar, IconButton, narrow } from "./common";
+import { Avatar, IconButton, iconSrc, narrow } from "./common";
 
 export function Header({ route, appName }: { route: Route; appName: string }) {
   const acct = useAccount();
+  const config = useConfig().data;
   const toggleSidebar = () => {
     if (narrow()) ui.set((s) => ({ ...s, sidebarOpen: !s.sidebarOpen }));
     else prefs.set((p) => ({ ...p, sidebarCollapsed: !p.sidebarCollapsed }));
@@ -23,7 +24,7 @@ export function Header({ route, appName }: { route: Route; appName: string }) {
       </IconButton>
       <button type="button" className="brand" aria-label={route.name === "calendar" ? `${appName} calendar` : `${appName} inbox`}
         onClick={() => navigate(route.name === "calendar" ? calendarPath(acct.index) : `/u/${acct.index}/inbox`)}>
-        <img src="/favicon.svg" alt="" />
+        <img className="app-icon" src={iconSrc(config)} alt="" />
         <span>{appName}</span>
       </button>
       <SearchBox route={route} />

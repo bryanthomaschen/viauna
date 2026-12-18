@@ -395,7 +395,7 @@ export const SETTINGS: readonly SettingDef[] = [
   {
     key: "appName", env: "APP_NAME", type: "text", max: 60, required: true, default: "Viauna",
     section: "Appearance", label: "Name",
-    help: "Shown in the title bar and on the sign-in page.",
+    help: "Shown in the header, the browser's tab, the sign-in pages and an app installed on a phone. The sign-in pages still name the Viauna version it runs.",
   },
   {
     key: "links", env: "LINKS", type: "links", default: [],

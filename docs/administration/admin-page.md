@@ -70,7 +70,8 @@ What the page can change:
 | Filters, forwarding in filters, vacation responder | `FILTERS`, `FILTER_FORWARDING`, `VACATION` | Forwarding is off by default. See [Filters and vacation](../self-hosting/filters.md). |
 | Sending as other addresses, other providers' mail servers | `SEND_AS`, `SEND_AS_SERVERS` | What shows an address in "Send mail as" is someone's: a code, or your mail server's yes; and whether an address can go through its own provider's server. See [Sending as other addresses](../how-it-works/sending.md). |
 | Session length, accounts per browser, largest attachment, message cache | `SESSION_DAYS`, `MAX_ACCOUNTS`, `MAX_UPLOAD_MB`, `CACHE_MB` | |
-| Name | `APP_NAME` | |
+| Name | `APP_NAME` | The name in the header, the browser's tab, the sign-in pages and an app installed on a phone. The sign-in pages still say, and link to, the Viauna version it runs. |
+| Icon | none: here or with `viauna icon` | A square PNG, at most 1 MB (512×512 pixels is best), filling the whole square: phones round its corners, and so does Viauna wherever it shows it. It's shown in place of Viauna's icon: beside the name, in the browser's tab, on notifications and on a phone's home screen. **Use Viauna's** puts Viauna's back. Kept in the state store; PNG only, since an SVG can carry script. A phone that installed the app before keeps the icon it had until it's added again. |
 | Links | `LINKS` | Links in the apps menu, each for everyone or for admins only: a label, a web address, and who sees it. |
 | Changing and resetting passwords | `MAILBOX_ADMIN` (`PASSWORD_CHANGE` before 0.7) | Off, or one of the ways the environment set up. See [Passwords](../self-hosting/passwords.md). |
 | Forgot password? with a recovery address, with backup codes | `PASSWORD_RECOVERY_EMAIL`, `PASSWORD_RECOVERY_CODES` | Each way in, on or off. Turned off, what people set up is kept but not used. See [Getting back in](../how-it-works/recovery.md). |

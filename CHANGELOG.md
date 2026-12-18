@@ -9,6 +9,21 @@ its notes before moving to it. A patch release (0.2.0 to 0.2.1) only fixes thing
 
 ## Unreleased
 
+### Added
+
+- **The server's own icon** (admin page > Appearance > Icon, or `viauna icon set`): a
+  square PNG shown in place of Viauna's, beside the name, in the browser's tab, on
+  notifications and on a phone's home screen. **Use Viauna's** puts it back.
+- An app installed on a phone is named with `APP_NAME`, as the sign-in pages' tab now is;
+  both said Viauna.
+
+### Changed
+
+- **The sign-in pages credit and link to Viauna**, with the version they run ("Mail ·
+  Viauna v0.9.0 · open-source webmail · AGPL-3.0" on a server named Mail), as does the
+  version on the admin page. Before, a renamed server showed its own name with Viauna's
+  version, and nothing linked to Viauna's site.
+
 ## 0.8.5 - 2026-12-18
 
 One fix: clearer wording on Forgot password?'s code step. Nothing to set or change when

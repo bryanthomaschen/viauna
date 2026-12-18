@@ -54,6 +54,14 @@ export function App() {
     }
   }, [session.data, route.name, route.account, accounts.length, adding]);
 
+  // The sign-in pages are titled with the server's name; the mail and admin pages title
+  // themselves with the folder or page as well.
+  const signingIn = route.name === "recover" || route.name === "login" || !accounts.length;
+  const appName = config.data?.appName;
+  useEffect(() => {
+    if (signingIn && appName) document.title = appName;
+  }, [signingIn, appName]);
+
   if (session.isPending || config.isPending) {
     return (
       <div className="login-page">

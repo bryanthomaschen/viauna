@@ -11,6 +11,8 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 5173,
     proxy: {
+      // The server's icon (its own or Viauna's) comes from the Node server; Vite matches the query too.
+      "^/icon(\\.png)?(\\?.*)?$": { target: "http://127.0.0.1:3000", changeOrigin: false },
       "/api": {
         target: "http://127.0.0.1:3000",
         changeOrigin: false,
