@@ -9,7 +9,11 @@ its notes before moving to it. A patch release (0.2.0 to 0.2.1) only fixes thing
 
 ## Unreleased
 
-### Changed
+## 0.9.1 - 2026-12-18
+
+One fix: the pointer shows what you can click. Nothing to set or change when updating.
+
+### Fixed
 
 - **The pointer turns into a hand over everything you can click**: the sidebar's folders,
   labels and More, dropdowns, and tickboxes. They used to show the arrow.
