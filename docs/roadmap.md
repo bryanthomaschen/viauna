@@ -4,7 +4,7 @@ Viauna is pre-1.0. Work is planned as batches, one release each, in this order; 
 here has a date. What's already out is in the
 [changelog](https://github.com/bryanthomaschen/viauna/blob/main/CHANGELOG.md).
 
-## 0.9: Teams and devices
+## 0.10: Teams and devices
 
 - **Shared calendars**, with what each person may do: see only when you're busy, see the
   details, or edit. Nobody sees your calendar, not even when you're busy, until you share

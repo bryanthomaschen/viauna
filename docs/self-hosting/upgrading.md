@@ -52,7 +52,7 @@ docker compose up -d
 With `docker run`, pull the new image, then remove the container and run it again with
 the same options; the data volume keeps everything.
 
-Pin a minor version, such as `ghcr.io/bryanthomaschen/viauna:0.8`, and each pull brings
+Pin a minor version, such as `ghcr.io/bryanthomaschen/viauna:0.9`, and each pull brings
 that version's fixes without surprises. Move to the next one after reading its release
 notes: before 1.0, a new minor version may change settings or behaviour.
 
@@ -62,6 +62,17 @@ long as the data volume and the secret are kept.
 
 The version you're running is shown at the foot of the sign-in page, and by
 `docker exec viauna viauna version`.
+
+### From 0.8 to 0.9
+
+Nothing to set or change. A new table is made on the first start.
+
+- **The sign-in pages credit Viauna** with its version, linked to its site, after your
+  server's own name if it has one (`APP_NAME`), which also names an app installed on a
+  phone now.
+- **Your server can have its own icon** in place of Viauna's: upload a square PNG on the
+  admin page, under Appearance > Icon, or use `viauna icon set`. See the
+  [admin page](../administration/admin-page.md) and [the command line](../administration/command-line.md).
 
 ### From 0.7 to 0.8
 

@@ -29,7 +29,7 @@ docker run -d --name viauna --restart unless-stopped \
   -e TRUST_PROXY=true \
   -e IMAP_HOST=imap.example.com \
   -e SMTP_HOST=smtp.example.com \
-  ghcr.io/bryanthomaschen/viauna:0.8
+  ghcr.io/bryanthomaschen/viauna:0.9
 ```
 
 Or with Docker Compose:
@@ -37,7 +37,7 @@ Or with Docker Compose:
 ```yaml
 services:
   viauna:
-    image: ghcr.io/bryanthomaschen/viauna:0.8
+    image: ghcr.io/bryanthomaschen/viauna:0.9
     restart: unless-stopped
     ports:
       - "127.0.0.1:3000:3000"   # only your reverse proxy should reach it
@@ -61,8 +61,8 @@ Viauna serves plain HTTP and relies on the proxy for TLS.
 
 | Tag | |
 |---|---|
-| `0.8` | The newest 0.8.x release. Recommended: each pull brings fixes, never a new version's changes. |
-| `0.8.5` | Exactly that release. |
+| `0.9` | The newest 0.9.x release. Recommended: each pull brings fixes, never a new version's changes. |
+| `0.9.0` | Exactly that release. |
 | `latest` | The newest release, whatever its version. |
 | `edge` | The current `main` branch: unreleased and less tested. These docs describe the latest release; for `edge`, read [`docs/` on GitHub](https://github.com/bryanthomaschen/viauna/tree/main/docs). |
 
@@ -95,7 +95,7 @@ cd viauna
 docker build -t viauna .
 ```
 
-Then use `viauna` in place of `ghcr.io/bryanthomaschen/viauna:0.8` above.
+Then use `viauna` in place of `ghcr.io/bryanthomaschen/viauna:0.9` above.
 
 ## Without Docker
 

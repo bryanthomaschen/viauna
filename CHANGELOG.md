@@ -9,6 +9,13 @@ its notes before moving to it. A patch release (0.2.0 to 0.2.1) only fixes thing
 
 ## Unreleased
 
+## 0.9.0 - 2026-12-18
+
+Your server's own name and icon: an admin can give it an icon in place of Viauna's, the
+name set on the admin page now also names an installed app and the sign-in pages' tab,
+and the sign-in pages credit Viauna and link to its site. Updating adds a table by
+itself, with nothing to set; back up `state.db` first, as for any update.
+
 ### Added
 
 - **The server's own icon** (admin page > Appearance > Icon, or `viauna icon set`): a
