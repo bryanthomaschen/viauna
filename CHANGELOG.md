@@ -9,6 +9,11 @@ its notes before moving to it. A patch release (0.2.0 to 0.2.1) only fixes thing
 
 ## Unreleased
 
+## 0.8.5 - 2026-12-18
+
+One fix: clearer wording on Forgot password?'s code step. Nothing to set or change when
+updating.
+
 ### Fixed
 
 - **Forgot password?'s way back to the first step is named for the mailbox**, as "Not
