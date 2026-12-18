@@ -17,10 +17,24 @@ const MAX_FILTERS = 200;
 
 export class FilterError extends Error {
   status: number;
-  constructor(message: string, status = 400) {
+  /** Saving these needs the mailbox password again: they forward to a new address. */
+  needsPassword: boolean;
+  constructor(message: string, status = 400, needsPassword = false) {
     super(message);
     this.status = status;
+    this.needsPassword = needsPassword;
   }
+}
+
+/**
+ * The addresses `after` forwards to that `before` doesn't: a forward copies mail out of
+ * the mailbox, and keeps doing it after a password change, so a new address needs the
+ * password again (saveFilters' `confirm`), as recovery and two-step changes do.
+ */
+export function newForwards(before: SieveModel, after: SieveModel): string[] {
+  const to = (m: SieveModel) => m.filters.map((f) => f.actions.forwardTo?.trim().toLowerCase()).filter((a): a is string => !!a);
+  const had = new Set(to(before));
+  return [...new Set(to(after))].filter((a) => !had.has(a));
 }
 
 export interface FiltersState {
@@ -239,15 +253,26 @@ export async function refreshVacation(account: AccountInfo, creds: Credentials):
 /**
  * Changes the model and saves the script: checked by the server first, then made the
  * active one. With nothing left, Viauna's script goes and the rules it included are
- * active again.
+ * active again. A change that forwards to a new address is refused unless `confirm`
+ * accepts it (the password, in app.ts).
  */
-export async function saveFilters(account: AccountInfo, creds: Credentials, change: (model: SieveModel, folders: Set<string>) => SieveModel): Promise<FiltersState> {
+export async function saveFilters(
+  account: AccountInfo,
+  creds: Credentials,
+  change: (model: SieveModel, folders: Set<string>) => SieveModel,
+  confirm?: (added: string[]) => Promise<void>,
+): Promise<FiltersState> {
   const sieve = await connect(account, creds);
   try {
     const { ctx, folders } = context(account, await sendingAddresses(account));
     const { model: before, active } = await current(sieve);
     const model = change(before, folders);
     if (model.filters.length > MAX_FILTERS) throw new FilterError(`A mailbox can have at most ${MAX_FILTERS} filters.`);
+    const added = newForwards(before, model);
+    if (added.length) {
+      if (!confirm) throw new FilterError("Forwarding to a new address needs your password.", 403, true);
+      await confirm(added);
+    }
     const empty = !model.filters.length && !model.vacation.on;
     if (empty) {
       if (active === SCRIPT || active === null) await sieve.setActive(model.include[0] ?? "");
@@ -265,7 +290,7 @@ export async function saveFilters(account: AccountInfo, creds: Credentials, chan
       if (err instanceof SieveError) throw new FilterError(`The mail server didn't accept these filters: ${err.message}`, 502);
       throw err;
     }
-    log.info("filters saved", { account: account.id, filters: model.filters.length, vacation: model.vacation.on });
+    log.info("filters saved", { account: account.id, filters: model.filters.length, vacation: model.vacation.on, ...(added.length ? { newForwards: added.length } : {}) });
     return state(model, false);
   } finally {
     await sieve.logout();

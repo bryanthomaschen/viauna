@@ -49,8 +49,8 @@ function describeActions(a: FilterActions, labelName: (k: string) => string, fol
 function useSaveFilters() {
   const acct = useAccount();
   const client = useQueryClient();
-  return async (filters: Filter[], done: string) => {
-    const state = await api.saveFilters(acct.index, filters);
+  return async (filters: Filter[], done: string, password?: string) => {
+    const state = await api.saveFilters(acct.index, filters, password);
     client.setQueryData(["filters", acct.index], state);
     // An Archive made for "Skip the Inbox" appears in the menu.
     void client.invalidateQueries({ queryKey: ["mailboxes", acct.index] });
@@ -157,6 +157,13 @@ function FilterDialog({ filter, initial, state, onClose }: { filter?: Filter; in
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const folders = acct.mailboxes.filter((m) => m.selectable && !m.specialUse);
+  // Forwarding to an address no filter forwards to yet needs the password (the server
+  // checks; `asked` is for when it knows of a change this page doesn't).
+  const [password, setPassword] = useState("");
+  const [asked, setAsked] = useState(false);
+  const forwarded = new Set(state.filters.map((f) => f.actions.forwardTo?.trim().toLowerCase()).filter(Boolean));
+  const forward = a.forwardTo?.trim().toLowerCase() ?? "";
+  const askPassword = asked || (!!forward && !forwarded.has(forward));
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -168,9 +175,10 @@ function FilterDialog({ filter, initial, state, onClose }: { filter?: Filter; in
     setBusy(true);
     setError("");
     try {
-      await save(list, filter ? "Filter saved." : "Filter created. It applies to mail that arrives from now on.");
+      await save(list, filter ? "Filter saved." : "Filter created. It applies to mail that arrives from now on.", askPassword ? password : undefined);
       onClose();
     } catch (err) {
+      if (err instanceof ApiError && err.needsPassword) setAsked(true);
       setError((err as Error).message);
       setBusy(false);
     }
@@ -262,10 +270,20 @@ function FilterDialog({ filter, initial, state, onClose }: { filter?: Filter; in
             </>
           )}
         </div>
+        {askPassword && (
+          <div className="filter-password">
+            <input type="text" autoComplete="username" value={acct.email} readOnly hidden />
+            <input className="text-input" type="password" autoComplete="current-password" aria-label={`Password for ${acct.email}`} placeholder={`Password for ${acct.email}`}
+              value={password} onChange={(e) => setPassword(e.target.value)} />
+            <span className="filter-note">
+              Forwarding sends copies of your mail to {forward || "another address"}, and goes on after a password change, so a new address needs your password.
+            </span>
+          </div>
+        )}
         {error && <div className="form-error" role="alert">{error}</div>}
         <div className="buttons">
           <button type="button" className="btn btn-text" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : filter ? "Save filter" : "Create filter"}</button>
+          <button type="submit" className="btn btn-primary" disabled={busy || (askPassword && !password)}>{busy ? "Saving…" : filter ? "Save filter" : "Create filter"}</button>
         </div>
       </form>
     </Modal>

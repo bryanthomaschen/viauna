@@ -53,6 +53,8 @@ off to hide both.
 
 Forwarding is off unless you turn it on: someone who stole a session could otherwise
 add a filter that quietly sends a person's mail elsewhere, with no trace in their inbox.
+With it on, a forward to a new address needs the mailbox's password (see
+[How it works: Filters](../how-it-works/filters.md#forwarding-needs-the-password)).
 With it off, a filter that already forwards keeps working until the next time that
 mailbox's filters are saved, when Viauna asks for the forwarding to be removed.
 

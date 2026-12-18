@@ -27,8 +27,12 @@ export interface SessionTable {
   created_at: number;
   seen_at: number;
   expires_at: number;
+  /** Where it signed in. */
   user_agent: string | null;
   ip: string | null;
+  /** Where it was last used, once that differed (null: as it signed in). */
+  last_user_agent: string | null;
+  last_ip: string | null;
 }
 
 export interface SessionAccountTable {

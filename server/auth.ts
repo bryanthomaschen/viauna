@@ -56,23 +56,33 @@ export function accountInfo(row: AccountRecord): AccountInfo {
   return { id: row.id, login: row.login, email: row.email, imap: JSON.parse(row.imap), smtp: JSON.parse(row.smtp) };
 }
 
-export async function loadSession(cookie: string | undefined): Promise<AuthContext | null> {
+/**
+ * The browser's session, from its cookie. With `from` (the request's address and user
+ * agent), a session used from an address or browser other than the one it was last used
+ * from records it, so the mailbox's list of browsers (browsers.ts) shows where it is used.
+ */
+export async function loadSession(cookie: string | undefined, from?: { ip: string; userAgent: string }): Promise<AuthContext | null> {
   const parsed = parseSessionCookie(cookie);
   if (!parsed) return null;
   const hash = sha256(parsed.sid);
   const now = Date.now();
   const session = await state()
     .selectFrom("sessions")
-    .select(["id", "seen_at", "expires_at"])
+    .select(["id", "seen_at", "expires_at", "ip", "user_agent", "last_ip", "last_user_agent"])
     .where("id", "=", hash)
     .executeTakeFirst();
-  if (!session || session.expires_at < now) return null;
-  const extended = now - session.seen_at > 3600_000;
-  if (extended) {
-    // Sliding expiry, written at most hourly.
+  if (!session || toNumber(session.expires_at) < now) return null;
+  const extended = now - toNumber(session.seen_at) > 3600_000;
+  const userAgent = from?.userAgent.slice(0, 300) ?? "";
+  const moved = !!from && (from.ip !== (session.last_ip ?? session.ip) || userAgent !== (session.last_user_agent ?? session.user_agent ?? ""));
+  if (extended || moved) {
+    // Sliding expiry, written at most hourly; where it's used from, when that changes.
     await state()
       .updateTable("sessions")
-      .set({ seen_at: now, expires_at: now + config.sessionDays * DAY })
+      .set({
+        ...(extended ? { seen_at: now, expires_at: now + config.sessionDays * DAY } : {}),
+        ...(moved && from ? { last_ip: from.ip, last_user_agent: userAgent } : {}),
+      })
       .where("id", "=", hash)
       .execute();
   }
@@ -438,21 +448,28 @@ export async function changePassword(
         .where("session_id", "!=", ctx.sessionHash)
         .execute()
     ).map((r) => r.session_id);
-    if (!others.length) return 0;
-    await trx.deleteFrom("session_accounts").where("account_id", "=", sa.account.id).where("session_id", "in", others).execute();
-    // A session that held only this mailbox is now empty: end it.
-    const left = new Set(
-      (await trx.selectFrom("session_accounts").select("session_id").where("session_id", "in", others).execute()).map((r) => r.session_id),
-    );
-    const empty = others.filter((id) => !left.has(id));
-    if (empty.length) await trx.deleteFrom("sessions").where("id", "in", empty).execute();
-    return others.length;
+    return dropFromSessions(trx, sa.account.id, others);
   });
   // The running sync still logs in with the old password; start it afresh. The new
   // one is proven on first use, like any other.
   await stopRuntime(sa.account.id);
   log.info("password changed", { account: sa.account.id, method: setting("mailboxAdmin"), otherSessionsSignedOut: signedOut });
   return { ok: true, signedOut };
+}
+
+/**
+ * Signs a mailbox out of these sessions: its saved password goes from each, and a session
+ * left holding no mailbox ends. Other mailboxes signed in beside it stay. Returns how many.
+ */
+export async function dropFromSessions(trx: Transaction<StateSchema>, accountId: number, sessions: string[]): Promise<number> {
+  if (!sessions.length) return 0;
+  await trx.deleteFrom("session_accounts").where("account_id", "=", accountId).where("session_id", "in", sessions).execute();
+  const left = new Set(
+    (await trx.selectFrom("session_accounts").select("session_id").where("session_id", "in", sessions).execute()).map((r) => r.session_id),
+  );
+  const empty = sessions.filter((id) => !left.has(id));
+  if (empty.length) await trx.deleteFrom("sessions").where("id", "in", empty).execute();
+  return sessions.length;
 }
 
 /** Signs one account out of the session; returns true if the session is now empty. */

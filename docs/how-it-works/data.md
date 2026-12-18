@@ -16,7 +16,8 @@ The **state store** (`state.db`, or your `DATABASE_URL` database) holds:
   [Sending as other addresses](./sending.md));
 - sessions, each with its mailboxes' encrypted passwords (and those for its addresses'
   own mail servers), when it started and was last
-  used, the client address it signed in from and the browser's user agent (see
+  used, the client address and browser's user agent it signed in with, and those it
+  was last used with (see
   [Sessions](./sessions.md));
 - label names and colours, and senders whose images are always shown;
 - settings changed on the admin page or with the `viauna` command, and the record of

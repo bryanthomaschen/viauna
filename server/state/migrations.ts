@@ -468,6 +468,15 @@ export function migrations(dialect: Dialect): MigrationProvider {
           .execute();
       },
     },
+
+    // 0.9: the browsers signed in to a mailbox (browsers.ts). Where each session was last
+    // used from, beside where it signed in, so a session used from somewhere new shows it.
+    "0016_session_last_seen": {
+      async up(db: Kysely<any>) {
+        await db.schema.alterTable("sessions").addColumn("last_ip", "varchar(64)").execute();
+        await db.schema.alterTable("sessions").addColumn("last_user_agent", "varchar(300)").execute();
+      },
+    },
   };
   return { getMigrations: async () => all };
 }

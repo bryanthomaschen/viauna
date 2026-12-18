@@ -495,6 +495,8 @@ kbd { font-family: inherit; font-size: 12px; padding: 1px 6px; border-radius: 4p
 .identity-act .identity-code { flex: 0 1 140px; letter-spacing: 1px; }
 .identity-tools { display: flex; margin: -10px -8px 0 0; }
 .add-identity { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; }
+/* Where you're signed in (Settings > Accounts): one row per browser, as Send mail as lays them out. */
+.browsers .identity-who .chip { margin-left: 8px; vertical-align: 1px; }
 /* Recovery (Settings > Accounts): a recovery address, and backup codes. */
 .options.recovery { display: flex; flex-direction: column; gap: 16px; }
 .options.reset-link { display: flex; flex-direction: column; gap: 12px; }
@@ -815,6 +817,8 @@ kbd { font-family: inherit; font-size: 12px; padding: 1px 6px; border-radius: 4p
 .filter-action.off { color: var(--text-3); cursor: default; }
 .filter-actions .text-input { width: 100%; }
 .filter-note { font-size: 12px; color: var(--text-3); }
+.filter-password { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--border); }
+.filter-password .text-input { max-width: 340px; }
 .vacation { width: 100%; max-width: 560px; }
 .vacation-days { display: flex; flex-wrap: wrap; gap: 8px 24px; }
 .vacation-days label { display: flex; align-items: center; gap: 8px; }

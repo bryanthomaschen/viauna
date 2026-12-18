@@ -263,6 +263,15 @@ export interface AppConfig {
 }
 
 /** A mailbox's recovery: its address, and its backup codes (Settings > Accounts). */
+/** A browser signed in to the mailbox (Settings > Accounts). */
+export interface SignedInBrowser {
+  id: string;
+  current: boolean;
+  device: string;
+  signedIn: { at: number; ip: string | null; device: string };
+  lastUsed: { at: number; ip: string | null };
+}
+
 export interface RecoveryStatus {
   offered: boolean;
   emailOffered: boolean;

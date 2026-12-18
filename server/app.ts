@@ -102,6 +102,7 @@ import {
   createResetLink,
   finishReset,
   newBackupCodes,
+  provePassword,
   recoveryOffered,
   recoveryStatus,
   removeRecoveryAddress,
@@ -112,6 +113,7 @@ import {
   verifyRecovery,
 } from "./recovery.ts";
 import { PushError, addSubscription, pushTo, removeSubscription, vapidPublicKey } from "./push.ts";
+import { signOutBrowser, signOutOtherBrowsers, signedInBrowsers } from "./browsers.ts";
 import { type Notice, reminderEvents } from "./reminders.ts";
 import { emailReminders } from "./sender.ts";
 import { accountSettingsEvents, getSettings, isTrustedSender, noteSeenZone, trustSender, updateSettings } from "./settings.ts";
@@ -245,7 +247,7 @@ export function createApp() {
     if (err instanceof ActionError || err instanceof ComposeError) return c.json({ error: err.message }, err.status as 400);
     if (err instanceof LabelError) return c.json({ error: err.message }, 400);
     if (err instanceof ContactError) return c.json({ error: err.message }, err.status as 400);
-    if (err instanceof FilterError) return c.json({ error: err.message }, err.status as 400);
+    if (err instanceof FilterError) return c.json({ error: err.message, ...(err.needsPassword ? { needsPassword: true } : {}) }, err.status as 400);
     if (err instanceof IdentityError) return c.json({ error: err.message }, err.status);
     if (err instanceof RecoveryError || err instanceof TwoStepError) return c.json({ error: err.message }, err.status);
     if (err instanceof CalendarError) return c.json({ error: err.message }, err.status as 400);
@@ -277,7 +279,7 @@ export function createApp() {
       return c.json({ error: "Not found." }, 404);
     }
     const cookie = getCookie(c, COOKIE_NAME);
-    const auth = await loadSession(cookie);
+    const auth = await loadSession(cookie, { ip: clientIp(c), userAgent: c.req.header("user-agent") ?? "" });
     c.set("auth", auth);
     // The browser keeps the cookie for SESSION_DAYS from when it was last sent, so it's
     // sent again each time the session is extended: a session in use doesn't lapse.
@@ -759,8 +761,15 @@ export function createApp() {
     // doesn't), so it's in the menu from the start rather than when mail first arrives.
     const archives = (f: { actions?: Record<string, unknown> }) => f?.actions?.skipInbox === true && !f.actions.moveTo && f.actions.delete !== true;
     if (!unavailable(c.get("rt").account) && body.filters.some(archives)) await ensureSpecial(c.get("rt"), "archive");
+    // Forwarding to a new address needs the password again (filters.ts, newForwards).
+    const confirm = async (added: string[]) => {
+      if (typeof body.password !== "string" || !body.password) {
+        throw new FilterError(`Forwarding to ${added.join(", ")} sends copies of your mail there, so it needs your password.`, 403, true);
+      }
+      await provePassword(c.get("rt").account, body.password, clientIp(c));
+    };
     return c.json(
-      await saveFilters(c.get("rt").account, c.get("creds"), (model, folders) => ({ ...model, filters: body.filters.map((f: unknown) => cleanFilter(f, folders)) })),
+      await saveFilters(c.get("rt").account, c.get("creds"), (model, folders) => ({ ...model, filters: body.filters.map((f: unknown) => cleanFilter(f, folders)) }), confirm),
     );
   });
 
@@ -1026,6 +1035,22 @@ export function createApp() {
     const result = await changePassword(c.get("auth")!, c.get("sa"), body, { ip: clientIp(c) });
     if (!result.ok) return c.json({ error: result.error }, result.status as 400);
     return c.json({ ok: true, signedOut: result.signedOut });
+  });
+
+  // The browsers signed in to this mailbox (browsers.ts). Signing them out needs no
+  // password: it only takes a way in away.
+  acct.get("/browsers", async (c) => c.json({ browsers: await signedInBrowsers(c.get("auth")!, c.get("sa").account.id) }));
+
+  acct.post("/browsers/sign-out-others", async (c) => {
+    const signedOut = await signOutOtherBrowsers(c.get("auth")!, c.get("sa").account.id);
+    return c.json({ signedOut, browsers: await signedInBrowsers(c.get("auth")!, c.get("sa").account.id) });
+  });
+
+  acct.post("/browsers/:id/sign-out", async (c) => {
+    if (!(await signOutBrowser(c.get("auth")!, c.get("sa").account.id, c.req.param("id")))) {
+      return c.json({ error: "That browser isn't signed in to this mailbox any more." }, 404);
+    }
+    return c.json({ browsers: await signedInBrowsers(c.get("auth")!, c.get("sa").account.id) });
   });
 
   // Recovery, set up while signed in (recovery.ts): changes need the password again.

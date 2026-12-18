@@ -93,6 +93,10 @@ only.
   either opens your mail server's own page, or asks for your current and new password
   here. Afterwards, other browsers signed in to your mailbox are signed out, and your
   other mail apps ask for the new password.
+- **Where you're signed in** (Settings > Accounts) lists every browser signed in to your
+  mailbox, with where it was last used from. Sign out any you don't recognise; if someone
+  may know your password, change it too. See
+  [How it works: Sessions](../how-it-works/sessions.md#the-list-of-browsers).
 - **Contacts** has its own page, in the menu on the left: see [Contacts](./contacts.md).
 - **Calendar**, and Contacts, are a click away with the apps button (the four squares,
   top right): see [Calendar](./calendar.md). Links your server's admin has added, such as

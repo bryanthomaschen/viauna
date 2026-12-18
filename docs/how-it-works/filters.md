@@ -86,6 +86,17 @@ to mail sent to one of those addresses. The first and last days are checked with
 `currentdate`, at the UTC offset of the browser that saved them: across a change to or
 from summer time, the day starts an hour off.
 
+## Forwarding needs the password
+
+Saving filters that forward to an address none forwarded to before (compared without
+case or spaces) needs the mailbox's password, checked with the mail server like any
+other, and counted with password changes (5 tries in 15 minutes). A forward copies mail
+out of the mailbox, and keeps doing so after the password is changed, so it's what
+someone holding a stolen session would add to keep reading a person's mail. Keeping a
+forward, changing the conditions of a filter that forwards, or removing it needs no
+password. The server makes the check (the page only asks for the password ahead of it),
+and every path that saves filters goes through it.
+
 ## When forwarding is off
 
 With `FILTER_FORWARDING` off, a filter that forwards can't be saved: saving the filters

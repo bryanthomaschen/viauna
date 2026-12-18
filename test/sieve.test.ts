@@ -2,7 +2,7 @@
 // and reading ManageSieve's responses (server/managesieve.ts).
 import { afterEach, describe, expect, it } from "vitest";
 import { readEnvironment } from "../server/config.ts";
-import { FilterError, cleanFilter, cleanVacation } from "../server/filters.ts";
+import { FilterError, cleanFilter, cleanVacation, newForwards } from "../server/filters.ts";
 import { parseResponse } from "../server/managesieve.ts";
 import { EMPTY_VACATION, type Filter, type SieveModel, alternatives, generate, readModel, str, words } from "../server/sieve.ts";
 
@@ -122,6 +122,16 @@ describe("checking a filter from the page", () => {
     readEnvironment({ ...process.env, FILTER_FORWARDING: "true" });
     expect(cleanFilter(fwd, folders).actions.forwardTo).toBe("me@elsewhere.example");
     expect(() => cleanFilter({ ...fwd, actions: { forwardTo: "not an address" } }, folders)).toThrow(/isn't an email address/);
+  });
+
+  it("finds the addresses a change starts forwarding to, which need the password again", () => {
+    const before = model({ filters: [filter({ from: "a" }, { forwardTo: "Me@Elsewhere.example" }), filter({ from: "b" }, { star: true }, "f2")] });
+    // The same address, in other letters or on another filter, and taking a forward away: nothing new.
+    expect(newForwards(before, model({ filters: [filter({ from: "c" }, { forwardTo: " me@elsewhere.example" }, "f3")] }))).toEqual([]);
+    expect(newForwards(before, model({}))).toEqual([]);
+    // A new address, or an old filter changed to one, is new; each once.
+    expect(newForwards(before, model({ filters: [filter({ from: "a" }, { forwardTo: "thief@example.net" }), filter({ from: "b" }, { forwardTo: "thief@example.net" }, "f2")] })))
+      .toEqual(["thief@example.net"]);
   });
 
   it("checks the vacation responder's days and message", () => {

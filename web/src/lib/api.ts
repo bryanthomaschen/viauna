@@ -34,6 +34,7 @@ import type {
   SendAddress,
   SendAddresses,
   SessionAccount,
+  SignedInBrowser,
   SettingValue,
   Settings,
   TwoStepStatus,
@@ -49,11 +50,14 @@ export class ApiError extends Error {
   reauth: boolean;
   /** The admin page: this server requires two-step sign-in of admins, and it isn't on. */
   needsTwoStep: boolean;
-  constructor(message: string, status: number, reauth: boolean, needsTwoStep = false) {
+  /** Filters: forwarding to a new address needs the mailbox password. */
+  needsPassword: boolean;
+  constructor(message: string, status: number, reauth: boolean, needsTwoStep = false, needsPassword = false) {
     super(message);
     this.status = status;
     this.reauth = reauth;
     this.needsTwoStep = needsTwoStep;
+    this.needsPassword = needsPassword;
   }
 }
 
@@ -81,8 +85,8 @@ async function request<T>(method: string, url: string, body?: unknown, headers: 
     data = null;
   }
   if (!res.ok) {
-    const d = data as { error?: string; reauth?: boolean; needsTwoStep?: boolean } | null;
-    throw new ApiError(d?.error || `Request failed (${res.status})`, res.status, !!d?.reauth, !!d?.needsTwoStep);
+    const d = data as { error?: string; reauth?: boolean; needsTwoStep?: boolean; needsPassword?: boolean } | null;
+    throw new ApiError(d?.error || `Request failed (${res.status})`, res.status, !!d?.reauth, !!d?.needsTwoStep, !!d?.needsPassword);
   }
   return data as T;
 }
@@ -158,7 +162,9 @@ export const api = {
   testPush: (a: number, endpoint: string) => request<{ ok: true }>("POST", `${u(a)}/push/test`, { endpoint }),
 
   filters: (a: number) => request<FiltersState>("GET", `${u(a)}/filters`),
-  saveFilters: (a: number, filters: Filter[]) => request<FiltersState>("PUT", `${u(a)}/filters`, { filters }),
+  /** `password`: needed when a filter forwards to an address none did before. */
+  saveFilters: (a: number, filters: Filter[], password?: string) =>
+    request<FiltersState>("PUT", `${u(a)}/filters`, password ? { filters, password } : { filters }),
   saveVacation: (a: number, vacation: Vacation) => request<FiltersState>("PUT", `${u(a)}/vacation`, { vacation }),
 
   contacts: (a: number, q: string, offset = 0, label = "") =>
@@ -248,6 +254,10 @@ export const api = {
   setMailboxOpen: (a: number, address: string, open: boolean) =>
     request<{ mailbox: MailboxInfo; changes: AdminChange[] }>("POST", `/api/admin/${a}/mailbox/${open ? "reopen" : "close"}`, { address }),
   // Recovery, set up while signed in.
+  browsers: (a: number) => request<{ browsers: SignedInBrowser[] }>("GET", `${u(a)}/browsers`),
+  signOutBrowser: (a: number, id: string) => request<{ browsers: SignedInBrowser[] }>("POST", `${u(a)}/browsers/${encodeURIComponent(id)}/sign-out`),
+  signOutOtherBrowsers: (a: number) => request<{ signedOut: number; browsers: SignedInBrowser[] }>("POST", `${u(a)}/browsers/sign-out-others`),
+
   recovery: (a: number) => request<RecoveryStatus>("GET", `${u(a)}/recovery`),
   setRecoveryAddress: (a: number, address: string, password: string) => request<RecoveryStatus>("PUT", `${u(a)}/recovery/address`, { address, password }),
   sendRecoveryCode: (a: number) => request<RecoveryStatus>("POST", `${u(a)}/recovery/address/code`),

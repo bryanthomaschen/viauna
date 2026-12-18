@@ -5,11 +5,11 @@ import { ui, useAccount } from "../lib/account";
 import { api } from "../lib/api";
 import { browserZone, calendarsQuery, zoneOffset } from "../lib/calendar";
 import { useConfig } from "../lib/config";
-import { relative } from "../lib/format";
+import { fullDate, relative } from "../lib/format";
 import { disablePush, enablePush, pushOn, pushSupported, testPush } from "../lib/push";
 import { navigate, usePath } from "../lib/router";
 import { type Density, type Theme, prefs, toast } from "../lib/store";
-import type { RecoveryStatus, Reminder, SendAddress, SendAddresses, SendAsPolicy, Settings } from "../lib/types";
+import type { RecoveryStatus, Reminder, SendAddress, SendAddresses, SendAsPolicy, Settings, SignedInBrowser } from "../lib/types";
 import { IconButton, Modal, confirmDeleteFolder, confirmRemoveLabel } from "./common";
 import { EditorArea, FormatBar, useMailEditor } from "./Editor";
 import { MOD_KEY } from "./CommandMenu";
@@ -355,6 +355,7 @@ function Accounts() {
       {changingPassword && <PasswordDialog onClose={() => setChangingPassword(false)} />}
       <TwoStepSettings />
       <Recovery />
+      <Browsers />
       <div className="setting">
         <div className="name">Signed-in accounts</div>
         <div className="options">
@@ -699,6 +700,71 @@ function Recovery() {
         />
       )}
       {codes && <BackupCodes email={acct.email} codes={codes} use={s.codesFor} onClose={() => setCodes(null)} />}
+    </div>
+  );
+}
+
+/** Every browser signed in to this mailbox, and signing one, or all the others, out. */
+function Browsers() {
+  const acct = useAccount();
+  const client = useQueryClient();
+  const key = ["browsers", acct.index];
+  const query = useQuery({ queryKey: key, queryFn: () => api.browsers(acct.index) });
+  const [busy, setBusy] = useState<string | null>(null);
+  const browsers = query.data?.browsers;
+  if (!browsers) return null;
+  const run = async (id: string, action: () => Promise<{ browsers: SignedInBrowser[] }>, done: string) => {
+    setBusy(id);
+    try {
+      client.setQueryData(key, { browsers: (await action()).browsers });
+      toast(done);
+    } catch (err) {
+      toast((err as Error).message, { error: true });
+      void query.refetch();
+    } finally {
+      setBusy(null);
+    }
+  };
+  // The time a session was last used is written at most hourly, so it's no finer than that.
+  const lastUsed = (b: SignedInBrowser) =>
+    b.current ? "Using it now" : Date.now() - b.lastUsed.at < 3600_000 ? "Last used in the past hour" : `Last used ${relative(b.lastUsed.at)}`;
+  const others = browsers.filter((b) => !b.current);
+  return (
+    <div className="setting">
+      <div className="name">
+        Where you're signed in
+        <small>Every browser signed in to {acct.email}. Sign out any you don't recognise, and if someone may know your password, change it too.</small>
+      </div>
+      <div className="options send-as browsers">
+        <ul className="identities">
+          {browsers.map((b) => (
+            <li key={b.id} className="identity">
+              <div className="identity-main">
+                <div className="identity-who">{b.device}{b.current && <span className="chip">This browser</span>}</div>
+                <div className="identity-status">
+                  {lastUsed(b)}{b.lastUsed.ip ? ` from ${b.lastUsed.ip}` : ""}.
+                  <br />
+                  Signed in {fullDate(b.signedIn.at)}{b.signedIn.ip ? ` from ${b.signedIn.ip}` : ""}{b.signedIn.device !== b.device ? `, as ${b.signedIn.device}` : ""}.
+                </div>
+              </div>
+              {!b.current && (
+                <button type="button" className="btn btn-text" disabled={busy !== null}
+                  onClick={() => void run(b.id, () => api.signOutBrowser(acct.index, b.id), `Signed out of ${b.device}.`)}>
+                  {busy === b.id ? "Signing out…" : "Sign out"}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+        {others.length > 1 && (
+          <div>
+            <button type="button" className="btn btn-outline" disabled={busy !== null}
+              onClick={() => void run("others", () => api.signOutOtherBrowsers(acct.index), `Signed out of ${others.length} other browsers.`)}>
+              Sign out of all other browsers
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

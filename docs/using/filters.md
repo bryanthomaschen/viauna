@@ -32,7 +32,9 @@ and then, for each message that matches when it arrives:
 - **Mark as read**, **Star it**;
 - **Apply the label** or **Move to** a folder;
 - **Delete it** (into Trash);
-- **Forward it to** another address, if your server allows forwarding in filters.
+- **Forward it to** another address, if your server allows forwarding in filters. A new
+  address asks for your password, so that someone who got into your session can't have
+  your mail copied elsewhere.
 
 Every filter that matches applies: if two of them move the same message,
 it's filed in both folders. Filters sort mail that arrives from the moment they're

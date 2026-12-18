@@ -22,6 +22,7 @@ Object.assign(process.env, {
   SMTP_SECURITY: "none",
   MANAGESIEVE_PORT: process.env.IT_MANAGESIEVE_PORT ?? "14190",
   PUBLIC_URL: "http://localhost",
+  FILTER_FORWARDING: "true",
 });
 
 const user = `it-${crypto.randomBytes(4).toString("hex")}@example.test`;
@@ -97,6 +98,14 @@ describe.skipIf(!enabled)("against a real IMAP server", { timeout: 30_000 }, () 
     const ok = await call("POST", "/api/auth/login", { email: user, password: "pass" });
     expect(ok.status).toBe(200);
     expect(cookie).toMatch(/^viauna_session=/);
+  });
+
+  it("lists the browsers signed in to the mailbox, this one first", async () => {
+    const { json } = await call("GET", "/api/u/0/browsers");
+    expect(json.browsers).toHaveLength(1);
+    expect(json.browsers[0]).toMatchObject({ current: true });
+    expect((await call("POST", "/api/u/0/browsers/sign-out-others")).json.signedOut).toBe(0);
+    expect((await call("POST", `/api/u/0/browsers/${json.browsers[0].id}/sign-out`)).status).toBe(404);
   });
 
   it("sends the cookie again when the session is extended, so a session in use doesn't lapse", async () => {
@@ -456,6 +465,16 @@ describe.skipIf(!enabled)("against a real IMAP server", { timeout: 30_000 }, () 
     expect(saved.json).toMatchObject({ include: ["other"], changedElsewhere: false, filters: [{ criteria: { subject: "Receipt" } }] });
     expect((await call("GET", "/api/u/0/filters")).json.filters).toHaveLength(1);
     expect((await call("PUT", "/api/u/0/filters", { filters: [{ criteria: { subject: "x" }, actions: { moveTo: "Nowhere" } }] })).json.error).toMatch(/folder doesn't exist/);
+
+    // Forwarding to a new address needs the password again; keeping or removing one doesn't.
+    const receipts = { criteria: { subject: "Receipt" }, actions: { label: "finance", markRead: true, moveTo: "Receipts" } };
+    const forwarding = { ...receipts, actions: { ...receipts.actions, forwardTo: "copy@example.org" } };
+    expect(await call("PUT", "/api/u/0/filters", { filters: [forwarding] })).toMatchObject({ status: 403, json: { needsPassword: true } });
+    expect((await call("PUT", "/api/u/0/filters", { filters: [forwarding], password: "nope" })).json.error).toMatch(/isn't right/);
+    expect((await call("GET", "/api/u/0/filters")).json.filters[0].actions.forwardTo).toBeNull();
+    expect((await call("PUT", "/api/u/0/filters", { filters: [forwarding], password: "pass" })).status).toBe(200);
+    expect((await call("PUT", "/api/u/0/filters", { filters: [{ ...forwarding, criteria: { subject: "Receipt #" } }] })).status).toBe(200);
+    expect((await call("PUT", "/api/u/0/filters", { filters: [receipts] })).status).toBe(200);
 
     // Mail arriving now (SMTP, then LMTP into the mailbox) is sorted by the server: by
     // Viauna's filter, and the other app's rules for what Viauna's leave alone.
