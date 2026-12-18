@@ -233,13 +233,20 @@ function AccountMenu() {
   const client = useQueryClient();
   const me = acct.accounts[acct.index];
   const name = acct.settings?.name || me.name;
+  // Switching accounts and Admin settings stay in the page, which keeps the header (and
+  // this menu) mounted: close it on the way, as choosing from any menu does.
+  const [open, setOpen] = useState(false);
+  const go = (to: string) => {
+    setOpen(false);
+    navigate(to);
+  };
   const signOut = async (index?: number) => {
     await api.logout(index);
     client.clear();
     location.href = index === undefined || acct.accounts.length === 1 ? "/login" : "/u/0/inbox";
   };
   return (
-    <Popover.Root>
+    <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
         <button type="button" className="avatar-btn" aria-label={`Account: ${me.email}`}>
           <Avatar person={{ address: me.email, name }} size={32} />
@@ -255,7 +262,7 @@ function AccountMenu() {
           <div className="list">
             {acct.accounts.map((a) =>
               a.index === acct.index ? null : (
-                <button key={a.index} type="button" className="account-row" onClick={() => navigate(`/u/${a.index}/inbox`)}>
+                <button key={a.index} type="button" className="account-row" onClick={() => go(`/u/${a.index}/inbox`)}>
                   <Avatar person={{ address: a.email, name: a.name }} size={32} />
                   <span className="t">
                     <div>{a.name || a.email.split("@")[0]}</div>
@@ -269,7 +276,7 @@ function AccountMenu() {
               <span className="t">Add another account</span>
             </button>
             {me.admin && (
-              <button type="button" className="account-row" onClick={() => navigate(`/u/${acct.index}/admin`)}>
+              <button type="button" className="account-row" onClick={() => go(`/u/${acct.index}/admin`)}>
                 <span className="icon-btn sm" aria-hidden><ShieldCheck size={20} /></span>
                 <span className="t">Admin settings</span>
               </button>

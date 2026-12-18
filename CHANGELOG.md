@@ -9,6 +9,11 @@ its notes before moving to it. A patch release (0.2.0 to 0.2.1) only fixes thing
 
 ## Unreleased
 
+### Fixed
+
+- **The account menu closes when you switch to another account** or open Admin settings;
+  it stayed open over the new page.
+
 ## 0.8.3 - 2026-12-18
 
 Security fixes, and a way to end a session someone else has: Settings > Accounts lists
