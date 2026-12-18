@@ -42,6 +42,9 @@ its notes before moving to it. A patch release (0.2.0 to 0.2.1) only fixes thing
 - The mailbox password goes only to the contacts server set up (`CARDDAV_URL`), not to
   another its answers point to; and the filter service's answer to STARTTLS is refused
   if more came with it unencrypted.
+- Vite 8.3.7, for its advisory: its development server (`npm run dev`) could run code
+  sent to it by anyone who could reach it. Viauna's listens on 127.0.0.1 only, and the
+  image never runs it.
 
 ## 0.8.2 - 2026-12-11
 
