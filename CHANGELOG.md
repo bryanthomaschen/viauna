@@ -9,21 +9,25 @@ its notes before moving to it. A patch release (0.2.0 to 0.2.1) only fixes thing
 
 ## Unreleased
 
-### Added
+## 0.8.3 - 2026-12-18
 
-- **Where you're signed in** (Settings > Accounts): every browser signed in to your
-  mailbox, with where it signed in from and where it was last used from, and **Sign out**
-  for any of them, or all the others at once. Signing one out leaves other mailboxes
-  signed in to that browser as they were. Upgrading adds two columns to the sessions
-  table; sessions signed in before show where they signed in from until next used.
+Security fixes, and a way to end a session someone else has: Settings > Accounts lists
+every browser signed in to your mailbox, and signs any of them out. Updating adds two
+columns to the sessions table by itself, with nothing to set or change; back up
+`state.db` first, as for any update.
 
 ### Security
 
+- **Where you're signed in** (Settings > Accounts): every browser signed in to your
+  mailbox, with where it signed in from and where it was last used from, and **Sign out**
+  for any of them, or all the others at once. Before, a stolen session could only be
+  ended by changing the password. Signing one out leaves other mailboxes signed in to
+  that browser as they were. Sessions signed in before this release show where they
+  signed in from until they're used from somewhere else.
 - **A filter that forwards to a new address needs your password.** With
   `FILTER_FORWARDING` on, someone holding a stolen session could add a forward that goes
   on copying your mail after you change your password. Keeping, changing the conditions
   of or removing a forward still needs no password.
-
 - **An invitation could stop the server.** A repeat rule with no occurrences (every day,
   but only on 30 February) sent the calendar library looking to the year 10000, and
   nothing else was answered meanwhile, for minutes or hours: when the message was
