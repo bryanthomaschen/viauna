@@ -9,6 +9,11 @@ its notes before moving to it. A patch release (0.2.0 to 0.2.1) only fixes thing
 
 ## Unreleased
 
+### Changed
+
+- **The pointer turns into a hand over everything you can click**: the sidebar's folders,
+  labels and More, dropdowns, and tickboxes. They used to show the arrow.
+
 ## 0.9.0 - 2026-12-18
 
 Your server's own name and icon: an admin can give it an icon in place of Viauna's, the
