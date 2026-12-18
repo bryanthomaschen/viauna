@@ -177,7 +177,8 @@ export function Recover({ config, signedIn }: { config: AppConfig | undefined; s
           </p>
         )}
         <div className="buttons">
-          <button type="button" className="link-button" onClick={() => { setCode(""); setError(null); setStep({ name: "address" }); }}>Use a different address</button>
+          {/* Back to the first step, for another mailbox: named by its address, since this page also speaks of the recovery address. */}
+          <button type="button" className="link-button recover-other" onClick={() => { setCode(""); setError(null); setStep({ name: "address" }); }}>Not {email}?</button>
           <button type="submit" className="btn btn-primary" disabled={busy || !code.trim()}>{busy ? "Checking…" : "Next"}</button>
         </div>
       </>

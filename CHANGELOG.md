@@ -9,6 +9,12 @@ its notes before moving to it. A patch release (0.2.0 to 0.2.1) only fixes thing
 
 ## Unreleased
 
+### Fixed
+
+- **Forgot password?'s way back to the first step is named for the mailbox**, as "Not
+  ann@example.com?". It said "Use a different address", which read as sending the code
+  to a different recovery address.
+
 ## 0.8.4 - 2026-12-18
 
 One fix: the account menu closes when you switch accounts. Nothing to set or change when
