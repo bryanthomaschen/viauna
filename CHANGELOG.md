@@ -9,6 +9,11 @@ its notes before moving to it. A patch release (0.2.0 to 0.2.1) only fixes thing
 
 ## Unreleased
 
+## 0.8.4 - 2026-12-18
+
+One fix: the account menu closes when you switch accounts. Nothing to set or change when
+updating.
+
 ### Fixed
 
 - **The account menu closes when you switch to another account** or open Admin settings;
