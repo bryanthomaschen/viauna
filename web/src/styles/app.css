@@ -456,6 +456,7 @@ kbd { font-family: inherit; font-size: 12px; padding: 1px 6px; border-radius: 4p
 .login-form { display: flex; flex-direction: column; gap: 16px; padding-top: 64px; }
 .login-form .error { color: var(--danger); font-size: 13px; display: flex; gap: 6px; align-items: center; }
 .login-form .buttons { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; }
+.login-form .buttons .btn-primary { margin-left: auto; }
 .login-form details summary { cursor: pointer; color: var(--primary); font-size: 14px; }
 .login-form .servers { display: grid; grid-template-columns: 1fr 90px 110px; gap: 8px; margin-top: 8px; }
 .login-form > .text-input { height: 48px; font-size: 16px; }

@@ -9,6 +9,12 @@ its notes before moving to it. A patch release (0.2.0 to 0.2.1) only fixes thing
 
 ## Unreleased
 
+### Changed
+
+- **The sign-in page no longer has a note about how your password is kept** ("Your
+  password is encrypted and only usable with this browser's session"). It answered a
+  question nobody signing in was asking; the README and How it works still explain it.
+
 ## 0.9.1 - 2026-12-18
 
 One fix: the pointer shows what you can click. Nothing to set or change when updating.

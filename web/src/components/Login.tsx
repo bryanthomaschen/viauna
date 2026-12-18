@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, Lock } from "lucide-react";
+import { CircleAlert } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { api } from "../lib/api";
 import { navigate } from "../lib/router";
@@ -117,9 +117,6 @@ export function Login({ config, adding, accounts }: { config: AppConfig | undefi
             </details>
           )}
           <div className="buttons">
-            <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-3)" }}>
-              <Lock size={14} /> Your password is encrypted and only usable with this browser's session.
-            </span>
             <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Signing in…" : "Next"}</button>
           </div>
         </div>
