@@ -9,6 +9,13 @@ its notes before moving to it. A patch release (0.2.0 to 0.2.1) only fixes thing
 
 ## Unreleased
 
+### Fixed
+
+- **A message laid out to the window's height no longer grows forever.** Some
+  newsletters (those with the common email reset that makes the page 100% tall) showed
+  as a page of white that kept getting longer. They're now as tall as what's in them.
+  And closing a message's quoted text ("•••") gives back the space it took.
+
 ## 0.9.2 - 2026-12-18
 
 One fix: a simpler sign-in page. Nothing to set or change when updating.

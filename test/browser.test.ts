@@ -1276,4 +1276,72 @@ describe.skipIf(!enabled)("in a browser", { timeout: 30_000 }, () => {
       await dialog.getByRole("button", { name: "Cancel" }).tap();
     });
   });
+
+  describe("a message's frame", () => {
+    // A message laid out to the frame's own height: the usual email reset (html and body at
+    // height:100%), a table at height=100%, all in a block at least 100vh tall. Its frame
+    // used to grow 2px every frame, forever, a page of white getting longer. And its quote,
+    // opened and closed: the frame never shrank back.
+    const subject = `Frame height ${crypto.randomBytes(3).toString("hex")}`;
+    const frame = () => page.locator(".msg-frame").last();
+    const height = () => frame().evaluate((f) => f.getBoundingClientRect().height);
+    /** How far the message runs past its frame, which would scroll inside it. */
+    const overflow = () => frame().evaluate((f) => {
+      const root = (f as HTMLIFrameElement).contentDocument!.documentElement;
+      return root.scrollHeight - root.clientHeight;
+    });
+    const settled = async () => {
+      let last = -1;
+      return until(async () => {
+        const now = await height();
+        const same = now === last;
+        last = now;
+        return same ? now : 0;
+      }, "the frame to stop changing height");
+    };
+
+    beforeAll(async () => {
+      const html = `<!doctype html><html><head><style>html,body{margin:0 auto!important;padding:0!important;height:100%!important;width:100%!important}</style></head>
+<body><div style="min-height:100vh"><table width="100%" height="100%"><tr><td><p>Our news this month, in one short paragraph.</p></td></tr></table>
+<div class="gmail_quote"><blockquote>${"<p>The message this one answers, quoted.</p>".repeat(20)}</blockquote></div></div></body></html>`;
+      const imap = new ImapFlow({ host: "127.0.0.1", port: 1143, secure: false, doSTARTTLS: false, auth: { user, pass: "pass" }, logger: false });
+      await imap.connect();
+      try {
+        await imap.append("INBOX", [
+          "From: Newsletter <news@example.test>", `To: ${user}`, `Subject: ${subject}`, `Date: ${new Date().toUTCString()}`,
+          `Message-ID: <${crypto.randomUUID()}@example.test>`, "MIME-Version: 1.0", "Content-Type: text/html; charset=utf-8", "", html,
+        ].join("\r\n"));
+      } finally {
+        await imap.logout().catch(() => {});
+      }
+      await inbox();
+      const row = page.locator(".row", { hasText: subject });
+      await until(() => row.count(), "the message to arrive", T * 3);
+      await row.locator(".summary").click();
+      await until(() => page.locator(".msg-frame").count(), "the message");
+    });
+
+    it("is as tall as a message laid out to the frame's height, and stops there", async () => {
+      const first = await settled();
+      await page.waitForTimeout(1000);
+      const later = await height();
+      if (later !== first) throw new Error(`the frame went from ${first}px to ${later}px a second later`);
+      if (first > 300) throw new Error(`the frame is ${first}px tall for two short paragraphs`);
+      const over = await overflow();
+      if (over > 0) throw new Error(`the message runs ${over}px past its frame`);
+    });
+
+    it("grows when the quote opens and shrinks back when it closes", async () => {
+      const closed = await settled();
+      const dots = frame().contentFrame().locator("summary");
+      await dots.click();
+      await until(async () => (await height()) !== closed, "the frame to grow");
+      const open = await settled();
+      if (open < closed + 200) throw new Error(`the frame went from ${closed}px to only ${open}px with the quote open`);
+      await dots.click();
+      await until(async () => (await height()) !== open, "the frame to shrink");
+      const again = await settled();
+      if (again !== closed) throw new Error(`the frame is ${again}px with the quote closed again, was ${closed}px`);
+    });
+  });
 });

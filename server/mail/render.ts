@@ -249,8 +249,12 @@ function collapseQuote(document: Document) {
   }
 }
 
+// The frame is as tall as the message, so html and body are only as tall as their
+// content: a message's height:100% on them (a common email reset) would stretch them to
+// the frame, and with a margin or the dark card's padding, past it, into a scrollbar.
 const BASE_CSS = `
 html,body{margin:0;padding:0;background:transparent}
+html:root,html:root>body{height:auto!important;min-height:0!important}
 body{font-family:Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px;line-height:1.5;color:#1f1f1f;overflow-wrap:break-word;word-wrap:break-word}
 html.dark body.viauna-text{color:#e3e3e3}
 html.dark-card body{padding:12px 16px}

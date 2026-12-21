@@ -20,8 +20,24 @@ export function EmailFrame({ html, plain, onMailto }: { html: string; plain: boo
       const doc = frame.contentDocument;
       if (!doc?.documentElement) return;
       if (document.documentElement.dataset.theme === "dark") doc.documentElement.classList.add(plain ? "dark" : "dark-card");
+      // The message is measured with the frame's window at no height. Measured at the
+      // frame's own height, it can't come out shorter than the frame, so a frame never
+      // shrank (closing a quote left its space). And a message laid out to the window's
+      // height (html and body at height:100%, a common email reset, or a block at 100vh)
+      // came out as tall as the frame: the frame grew 2px to fit, the message grew with
+      // it, and so on, every frame, forever: a page of white getting longer. Meanwhile
+      // padding holds the frame's place, so the page around it doesn't move or lose its
+      // scroll position.
       const measure = () => {
-        const h = Math.max(doc.documentElement.scrollHeight, doc.body?.scrollHeight ?? 0);
+        const root = doc.documentElement;
+        const box = frame.offsetHeight;
+        const { height, paddingBottom } = frame.style;
+        frame.style.height = "0px";
+        frame.style.paddingBottom = `${box}px`;
+        root.style.overflowY = "hidden"; // no scrollbar to narrow the message while it's measured
+        const h = Math.max(root.scrollHeight, doc.body?.scrollHeight ?? 0);
+        root.style.overflowY = "";
+        Object.assign(frame.style, { height, paddingBottom });
         setHeight(Math.min(h + 2, 200_000));
       };
       measure();
