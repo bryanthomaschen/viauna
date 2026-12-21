@@ -9,6 +9,10 @@ its notes before moving to it. A patch release (0.2.0 to 0.2.1) only fixes thing
 
 ## Unreleased
 
+## 0.9.3 - 2026-12-21
+
+One fix: messages that kept getting longer. Nothing to set or change when updating.
+
 ### Fixed
 
 - **A message laid out to the window's height no longer grows forever.** Some
